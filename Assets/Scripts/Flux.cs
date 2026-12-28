@@ -23,7 +23,7 @@ namespace Regatta
         public bool Overtime {get;private set;}
         public static int Team(int i)=>i&1;
         public static Vector3 Attack(int id)=>V(0,(id&1)==0?GoalZ:-GoalZ);
-        static readonly Color32[] hues={new Color32(24,223,255,255),new Color32(255,97,27,255)};
+        static readonly Color32[] hues={new Color32(54,217,255,255),new Color32(255,88,89,255)};
         RaceDirector g;
         Rigidbody orb;
         PhysicsMaterial elastic;
@@ -320,7 +320,7 @@ namespace Regatta
                 int sign=team==0?-1:1;
                 var tint=(Color)hues[team];
                 var mat=new Material(finish){color=tint};teamMaterials[team]=mat;
-                Color steel=new Color(.10f,.17f,.24f);
+                Color steel=new Color(.17f,.19f,.25f);
                 var frame=new Material(finish){color=steel};materials.Add(frame);
                 float z=GoalZ*sign, depth=7.4f*sign;
                 void Beam(string name,Vector3 center,Vector3 size,Material m,bool contact){
@@ -331,11 +331,15 @@ namespace Regatta
                 }
                 for(int s=-1;s<=1;s+=2){
                     Beam("Goal upright",new Vector3(s*(HalfWidth+.65f),GoalHeight*.5f,z),new Vector3(1.3f,GoalHeight,2.3f),frame,true);
-                    Beam("Goal light",new Vector3(s*(HalfWidth+.65f),GoalHeight*.5f,z-sign*1.18f),new Vector3(.66f,GoalHeight-.4f,.3f),mat,false);
+                    Beam("Goal light",new Vector3(s*(HalfWidth+.65f),GoalHeight*.5f,z-sign*1.18f),new Vector3(1.04f,GoalHeight-.18f,.38f),mat,false);
                     Beam("Goal top support",new Vector3(s*(HalfWidth+.65f),GoalHeight+.72f,z+depth*.5f),new Vector3(1.3f,1.3f,Abs(depth)+2),frame,true);
                 }
                 Beam("Crossbar",new Vector3(0,GoalHeight+.65f,z),new Vector3(HalfWidth*2+2.6f,1.3f,2.3f),frame,true);
-                Beam("Goal upper LED",new Vector3(0,GoalHeight+.65f,z-sign*1.18f),new Vector3(HalfWidth*2+.4f,.58f,.30f),mat,false);
+                Beam("Goal upper LED",new Vector3(0,GoalHeight+.65f,z-sign*1.18f),new Vector3(HalfWidth*2+1.4f,.91f,.40f),mat,false);
+                // Distinct luminous goal mouth, inset net and side wall signage: all visual.
+                Beam("Goal line",new Vector3(0,.28f,z),new Vector3(HalfWidth*2,.12f,1.34f),mat,false);
+                Beam("Goal crown",new Vector3(0,GoalHeight+3.6f,z+depth),new Vector3(HalfWidth*2+5,3.7f,.5f),frame,false);
+                Beam("Goal crown lamp",new Vector3(0,GoalHeight+4.8f,z+depth-.3f*sign),new Vector3(HalfWidth*2+3,.54f,.20f),mat,false);
                 // Back net: a visible light lattice, scoring plane remains clear.
                 for(int x=-5;x<=5;x++) Beam("Back net",new Vector3(x*HalfWidth/5,GoalHeight*.5f,z+depth),new Vector3(.12f,GoalHeight,.12f),mat,false);
                 for(int y=1;y<5;y++) Beam("Back net",new Vector3(0,GoalHeight*y/5,z+depth),new Vector3(HalfWidth*2,.12f,.12f),mat,false);
@@ -343,7 +347,7 @@ namespace Regatta
         }
         readonly List<Material> materials=new List<Material>();
         void BuildOrb(){
-            var go=GameObject.CreatePrimitive(PrimitiveType.Sphere);go.name="Vector • match ball";
+            var go=GameObject.CreatePrimitive(PrimitiveType.Sphere);go.name="Velocity • match ball";
             go.transform.SetParent(transform,false);go.transform.localScale=Vector3.one*Radius*2;
             go.GetComponent<MeshRenderer>().sharedMaterial=shell;
             go.GetComponent<Collider>().sharedMaterial=elastic;

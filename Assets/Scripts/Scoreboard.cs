@@ -4,7 +4,7 @@ using static Regatta.Course;
 namespace Regatta {
     public sealed partial class Deck {
         static string Clock(float sec){int t=CeilToInt(sec);return t/60+":"+(t%60).ToString("00");}
-        static Color scan=C(8,23,42,212),ghost=C(139,171,187,138),alarm=C(255,83,52);
+        static Color scan=C(10,14,24,236),ghost=C(139,171,187,138),alarm=C(255,88,89);
         readonly Rect[] tags=new Rect[12];
         int occupied;
         void Bar(float x,float y,float width,float height,float amount,Color tint,int segments){
@@ -53,7 +53,7 @@ namespace Regatta {
             if(x<254)y=Max(y,split?144:291);
             if(x>w-331)y=Max(y,149);
             if(future)y=Min(y+55,h-154);
-            Color tone=future?ice:g.race?acid:gold;
+            Color tone=future?ice:g.ballGame?frost:g.race?acid:gold;
             float width=future?96:g.race?109:126;
             Cut(x,y,width,34,smoke);
             Tag(future?"NEXT":(g.ballGame?"ORB   ":"PORT   ")+RoundToInt(gap)+" m",x,y,15,tone);
@@ -64,18 +64,17 @@ namespace Regatta {
         void HeadingBar(Skiff b,float w,float h,bool warning){
             float mid=w*.5f;
             Plate(139,56,220,61,scan,4);
-            Left(split?b.nick+" / INTEGRITY":"INTEGRITY",43,45,14,dim);
-            Right(""+b.hp,235,43,25,b.hp<30?alarm:frost,true);
-            Bar(139,68,188,7,b.hp*.01f,b.hp<30?alarm:aqua,4);
+            if(g.ballGame){Left("YOUR SIDE",43,43,13,dim);Left(Flux.Team(b.id)==0?"CYAN":"CORAL",43,66,22,RaceDirector.TeamColor(b.id),true);Right("#"+(b.id+1).ToString("00"),235,55,25,frost,true);}
+            else{Left(split?b.nick+" / INTEGRITY":"INTEGRITY",43,45,14,dim);Right(""+b.hp,235,43,25,b.hp<30?alarm:frost,true);Bar(139,68,188,7,b.hp*.01f,b.hp<30?alarm:aqua,4);}
             if(!split)Chart(b,118,185,168,warning);
             bool urgent=g.left<=10&&!g.practice;
             Cut(mid,45,166,69,smoke);
             string clock=g.practice?"TRAINING":g.ballGame&&g.flux.Overtime?"OT":Clock(g.left);
             Label(clock,mid,31,g.practice?27:39,urgent?alarm:frost);
-            Tag(g.ballGame?"ORB LEAGUE":g.practice?"FREE SESSION":"PORT MOVES  "+CeilToInt(g.move)+"s",mid,61,14,aqua);
+            Tag(g.ballGame?"VELOCITY / MATCH":g.practice?"FREE SESSION":"PORT MOVES  "+CeilToInt(g.move)+"s",mid,61,14,aqua);
             if(g.ballGame){
-                Plate(mid-137,45,101,59,C(10,76,107,224),4);Label(""+g.flux.Score[0],mid-137,41,39,ice);
-                Plate(mid+137,45,101,59,C(110,39,19,224),4);Label(""+g.flux.Score[1],mid+137,41,39,alarm);
+                Plate(mid-165,45,148,69,C(16,35,52,242),3);Plate(mid-165,11,148,4,ice,0);Tag("CYAN",mid-165,24,13,ice);Label(""+g.flux.Score[0],mid-165,51,42,frost);
+                Plate(mid+165,45,148,69,C(55,24,35,242),3);Plate(mid+165,11,148,4,alarm,0);Tag("CORAL",mid+165,24,13,alarm);Label(""+g.flux.Score[1],mid+165,51,42,frost);
             }else{
                 int position=1,lead=0;foreach(var o in g.boats){if(o.score>b.score)position++;lead=Max(lead,o.score);}
                 float x=w-160;
@@ -167,7 +166,7 @@ namespace Regatta {
                     Pop(g.practice?"FREE PLAY":""+Max(1,CeilToInt(g.countdown)),center,y,g.practice?51:92,Color.white);
                     string objective=g.rush?"Deliver 25 cells in 60 seconds":g.ballGame?"Strike the orb into the rival goal":g.practice?"R resets your craft":"Collect cargo. Contest. Deliver.";
                     Cut(center,ny,385,47,smoke);Tag(objective,center,ny,19,frost);
-                }else if(g.ballGame&&g.flux.GoalTime>0)Pop(g.flux.Scored==0?"CYAN SCORES":"ORANGE SCORES",center,h*.318f,51,g.flux.Scored==0?ice:alarm);
+                }else if(g.ballGame&&g.flux.GoalTime>0)Pop(g.flux.Scored==0?"CYAN SCORES":"CORAL SCORES",center,h*.318f,51,g.flux.Scored==0?ice:alarm);
                 else if(g.ballGame&&g.flux.Kickoff>0)Pop(""+CeilToInt(g.flux.Kickoff),center,h*.318f,75,frost);
                 else if(b.dead>0)Pop("BACK IN "+CeilToInt(b.dead),center,h*.318f,52,alarm);
                 else if(g.time<.65f)Pop("GO",center,h*.31f,78,acid);

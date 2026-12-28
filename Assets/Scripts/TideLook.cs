@@ -43,7 +43,7 @@ namespace Regatta
                 Solid = Paint("Hull", "Sprites/Default");
                 Foam = Paint("Plume", "Sprites/Default");
                 water = Paint("Lagoon", "Unlit/Color");
-                sky = Paint("TradeWinds", "Skybox/Procedural");
+                sky = Paint("VelocitySky", "Skybox/Procedural");
                 if (water.HasProperty("_Color")) water.color = new Color(.03f,.78f,.84f);
                 surface = SeaMesh();
                 var ocean = new GameObject("Lagoon surface", typeof(MeshFilter), typeof(MeshRenderer));
@@ -60,10 +60,10 @@ namespace Regatta
                 key.type = LightType.Directional;
                 key.renderMode = LightRenderMode.ForcePixel;
 #if UNITY_WEBGL && !UNITY_EDITOR
-                key.shadows = LightShadows.Hard;
+                key.shadows = LightShadows.None;
                 key.shadowResolution = LightShadowResolution.High;
 #else
-                key.shadows = LightShadows.Soft;
+                key.shadows = LightShadows.None;
                 key.shadowResolution = LightShadowResolution.VeryHigh;
 #endif
                 key.shadowStrength = .93f;
@@ -73,7 +73,7 @@ namespace Regatta
                 key.color = new Color(.94f,.97f,1f);
                 key.intensity = 1.15f;
 
-                QualitySettings.shadows = ShadowQuality.All;
+                QualitySettings.shadows = ShadowQuality.Disable;
                 // Put the entire player in the closest cascade. A limited
                 // extension on the outer cascade keeps the far buoys crisp.
                 QualitySettings.shadowDistance = Course.radius + 12f;
@@ -91,13 +91,13 @@ namespace Regatta
             RenderSettings.sun = key;
             RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.51f,.75f,1f);
-            RenderSettings.ambientEquatorColor = new Color(.51f,.51f,.62f);
-            RenderSettings.ambientGroundColor = new Color(.29f,.19f,.21f);
+            RenderSettings.ambientSkyColor = new Color(.39f,.48f,.68f);
+            RenderSettings.ambientEquatorColor = new Color(.29f,.32f,.48f);
+            RenderSettings.ambientGroundColor = new Color(.12f,.15f,.24f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = (bath ? .0039f : .0054f) / Course.scale;
-            RenderSettings.fogColor = new Color(.36f,.59f,.72f);
+            RenderSettings.fogDensity = (bath ? .0014f : .0017f) / Course.scale;
+            RenderSettings.fogColor = new Color(.038f,.065f,.116f);
             if (water.HasProperty(Bath))
             {
                 water.SetFloat(Bath, bath ? 1 : 0);
@@ -148,7 +148,7 @@ namespace Regatta
         // are in the racing area; the outer 20 strips bridge to the horizon.
         static Mesh SeaMesh()
         {
-            const int n=255;
+            const int n=127;
             var points = new Vector3[n*n];
             var indices = new int[6*(n-1)*(n-1)];
             int k=0;
@@ -156,7 +156,7 @@ namespace Regatta
             for (int x=0; x<n; ++x)
             {
                 int i=z*n+x;
-                points[i] = new Vector3(Spacing(x-n/2),0,Spacing(z-n/2));
+                points[i] = new Vector3(Spacing((x-n/2)*2),0,Spacing((z-n/2)*2));
                 if (x==0 || z==0) continue;
                 indices[k++]=i-n-1; indices[k++]=i-1; indices[k++]=i;
                 indices[k++]=i-n-1; indices[k++]=i; indices[k++]=i-n;

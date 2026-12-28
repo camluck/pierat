@@ -9,7 +9,7 @@
   <style>
     * { box-sizing:border-box }
     [hidden] { display:none!important }
-    :root { color-scheme:dark; --lime:#dafa33; --bar:44px }
+    :root { color-scheme:dark; --lime:#36d9ff; --bar:44px }
     body { margin:0; height:100vh; height:100dvh; display:grid; place-items:center; overflow:hidden;
            background:#040c15; color:#faf9f1; font:500 13px system-ui,sans-serif }
     main { width:min(100vw,calc((100vh - var(--bar)) * 16 / 9));
@@ -51,10 +51,10 @@
 <body>
 <main>
   <section id="stage" aria-label="{{{ PRODUCT_NAME }}}">
-    <canvas id="unity-canvas" width="{{{ WIDTH }}}" height="{{{ HEIGHT }}}" tabindex="0" aria-label="VECTOR Hydro League. Enter starts a match."></canvas>
+    <canvas id="unity-canvas" width="{{{ WIDTH }}}" height="{{{ HEIGHT }}}" tabindex="0" aria-label="VELOCITY Water Arena. Enter starts a match."></canvas>
     <div id="loader">
-      <h1>VECTOR</h1>
-      <div class="sub">HYDRO LEAGUE</div>
+      <h1>VELOCITY</h1>
+      <div class="sub">WATER ARENA</div>
       <progress max="100" value="0" aria-label="Loading game"></progress>
       <div id="status" role="status">Loading game</div>
       <a id="retry" href="" hidden>Try again</a>
@@ -65,7 +65,7 @@
     <div class="keys">
       <span><kbd>W A S D</kbd>Drive</span><span><kbd>Shift</kbd>Boost</span>
       <span><kbd>Space</kbd>Jump</span><span class="extra"><kbd>E</kbd>Slide</span>
-      <span><kbd>F</kbd>Powerup</span><span class="extra"><kbd>Q</kbd>Switch</span>
+      <span><kbd>V</kbd>Target cam</span><span class="extra"><kbd>C</kbd>Rear cam</span>
       <span class="extra"><kbd>P</kbd>Pause</span><span class="extra"><kbd>T</kbd>Next track</span>
     </div>
     <span class="mobile">Play with a keyboard or gamepad</span>

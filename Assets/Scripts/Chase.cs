@@ -30,12 +30,7 @@ namespace Regatta
             cam.depth=id;
             cam.rect=humans==2?new Rect(0,id==0?.5f:0f,1,.5f):new Rect(0,0,1,1);
             cam.fieldOfView=60;
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // Two viewport renders plus two reflection passes is costly on WebGL.
-            if (humans == 1) lens.AddComponent<Watercolor>();
-#else
-            lens.AddComponent<Watercolor>();
-#endif
+// Arena water uses analytic highlights rather than a second scene render.
         }
         static float Heading(Vector3 v)=>Atan2(v.x,v.z)*Rad2Deg;
         static Vector3 Ripple(float t){

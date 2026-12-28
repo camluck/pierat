@@ -11,14 +11,14 @@ namespace Regatta
         public Handling tune;
         public static string[] crew={"You","Volt","Arc","Neo","Pulse","Echo","Jet","Apex"};
         public static Color[] livery={new Color32(255,196,25,255),new Color32(74,203,255,255),new Color32(79,235,145,255),new Color32(255,106,57,255),new Color32(250,99,177,255),new Color32(191,151,255,255),new Color32(251,56,70,255),new Color32(255,233,144,255)};
-        public static string[] modes={"Cargo League","Solo Challenge","Orb League","Training"};
+        public static string[] modes={"Cargo League","Solo Challenge","Velocity Match","Training"};
         public Flux flux;
         public bool sport=>true;
         public bool ballGame=>mode==2;
         public int model,paint,stripe,number=1;
-        public static readonly Color[] finishes={new Color32(16,139,189,255),new Color32(235,72,38,255),new Color32(234,242,247,255),new Color32(42,48,65,255),new Color32(172,79,237,255),new Color32(178,213,45,255)};
-        public static readonly string[] finishNames={"ARCTIC","VERMILION","PEARL","GRAPHITE","ION","CITRON"};
-        public static Color TeamColor(int id)=>((id&1)==0)?new Color32(24,223,255,255):new Color32(255,97,27,255);
+        public static readonly Color[] finishes={new Color32(30,112,191,255),new Color32(224,52,76,255),new Color32(242,244,247,255),new Color32(36,40,53,255),new Color32(131,86,218,255),new Color32(205,159,71,255)};
+        public static readonly string[] finishNames={"COBALT","SCARLET","PORCELAIN","CARBON","ULTRAVIOLET","CHAMPAGNE"};
+        public static Color TeamColor(int id)=>((id&1)==0)?new Color32(54,217,255,255):new Color32(255,88,89,255);
         public Page page;
         public Skiff[] boats;
         public TideLook look;
@@ -37,7 +37,7 @@ namespace Regatta
         public Soundtrack sound;
         [System.NonSerialized] public Course course;
         [System.NonSerialized] public Chase[] views;
-        public int mode,size=4,humans=1,crewSize=1,stage,handling=1;
+        public int mode=2,size=4,humans=1,crewSize=1,stage,handling=1;
         public bool race=>false;
         public bool rush=>mode==1;
         public bool practice=>mode==3;
@@ -72,7 +72,7 @@ namespace Regatta
             foyer=new GameObject("Front desk");var c=foyer.AddComponent<Camera>();c.clearFlags=CameraClearFlags.SolidColor;c.cullingMask=0;c.backgroundColor=new Color(.028f,.06f,.14f);foyer.AddComponent<AudioListener>();
             sound=gameObject.AddComponent<Soundtrack>();sound.Init(this);
             ui=gameObject.AddComponent<Deck>();ui.Init(this);SetPage(Page.Home);
-            if(System.Array.Exists(System.Environment.GetCommandLineArgs(),a=>a=="-vector-test"))gameObject.AddComponent<VectorTrial>().Begin(this);
+            if(System.Array.Exists(System.Environment.GetCommandLineArgs(),a=>a=="-velocity-test"))gameObject.AddComponent<VectorTrial>().Begin(this);
         }
         public void Save(){
             sound.Apply();
@@ -96,7 +96,7 @@ namespace Regatta
             time=0;zone=0;future=Random.Range(1,8);move=45;bite=0;winner=-1;
             left=rush?60:120;countdown=practice?.62f:2.75f;beat=4;
             humans=solo?1:crewSize;
-            match=new GameObject("VECTOR • Mare Stadium");
+            match=new GameObject("VELOCITY • Meridian Arena");
             look=match.AddComponent<TideLook>();look.Initialize(false);look.Field(ballGame);
             fx=match.AddComponent<Juice>();fx.Initialize(look.Solid,look.Foam);
             sound.Begin(fx);

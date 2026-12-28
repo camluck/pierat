@@ -73,7 +73,7 @@ public static class HarborBuild
             try
             {
                 SceneManager.SetActiveScene(scene);
-                var go = new GameObject("VECTOR");
+                var go = new GameObject("VELOCITY");
                 var director = go.AddComponent<Regatta.RaceDirector>();
                 director.tune = tuning;
                 EditorUtility.SetDirty(director);
@@ -106,7 +106,7 @@ public static class HarborBuild
             scenes[harborIndex].enabled=true;
             EditorBuildSettings.scenes=scenes;
         }
-        if (first) Debug.Log("VECTOR is ready. Press Play or open Assets/Harbor.unity.");
+        if (first) Debug.Log("VELOCITY is ready. Press Play or open Assets/Harbor.unity.");
     }
 
     static void SetDefaultIcon()
@@ -121,13 +121,13 @@ public static class HarborBuild
         PlayerSettings.SetIcons(target, icons, IconKind.Any);
     }
 
-    [MenuItem("Vector/Build Mac %#j")]
-    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/Vector-01.app");
+    [MenuItem("Velocity/Build Mac %#j")]
+    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/Velocity-01.app");
 
-    [MenuItem("Vector/Build Windows")]
-    public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/Vector.exe");
+    [MenuItem("Velocity/Build Windows")]
+    public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/Velocity.exe");
 
-    [MenuItem("Vector/Build Web")]
+    [MenuItem("Velocity/Build Web")]
     public static void BuildWeb()
     {
         // A static host such as Pages cannot set Content-Encoding for Unity's
@@ -160,7 +160,7 @@ public static class HarborBuild
         };
         BuildReport report = BuildPipeline.BuildPlayer(opts);
         if (report == null || report.summary.result != BuildResult.Succeeded)
-            throw new BuildFailedException("VECTOR build failed for " + target + ". Check the build log.");
+            throw new BuildFailedException("VELOCITY build failed for " + target + ". Check the build log.");
         Debug.Log("Built " + report.summary.outputPath + " (" + report.summary.totalSize + " bytes).");
     }
 }

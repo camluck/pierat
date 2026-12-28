@@ -27,7 +27,7 @@ namespace Regatta
         Page prior;
         Sprite round;
         static Color C(byte r,byte g,byte b,byte a=255)=>new Color32(r,g,b,a);
-        static readonly Color navy=C(13,24,53),panel=C(18,34,65,241),sea=C(34,65,101),gold=C(255,201,35),cream=C(255,246,210),red=C(252,70,57),ice=C(128,235,255),mint=C(126,250,169),shadow=C(8,14,37,196);
+        static readonly Color navy=C(16,20,31),panel=C(26,32,46,242),sea=C(47,57,72),gold=C(255,201,35),cream=C(255,246,210),red=C(255,88,89),ice=C(54,217,255),mint=C(126,250,169),shadow=C(8,14,37,196);
         public void Init(RaceDirector game){
             g=game;
             var go=new GameObject("Scoreboard",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));
@@ -88,10 +88,10 @@ namespace Regatta
             Label(text,x,y,size,tint,true,a);
         }
         void Backdrop(Texture2D t){
-            Plate(W/2,H/2,W,H,C(5,14,27),0);
-            for(int i=0;i<8;i++)Plate(W*.63f+i*94,H*.51f,W*.6f,2,C(62,142,179,12),0,-28);
+            Plate(W/2,H/2,W,H,C(10,13,22),0);
+            for(int i=0;i<8;i++)Plate(W*.63f+i*94,H*.51f,W*.6f,2,C(105,112,143,18),0,-28);
         }
-        static Color frost=C(238,249,255),dim=C(164,193,211),acid=C(220,255,64),aqua=C(81,246,219),smoke=C(4,16,32,219),thin=C(201,240,255,50);
+        static Color frost=C(238,249,255),dim=C(164,193,211),acid=C(246,246,252),aqua=C(66,217,255),smoke=C(4,16,32,219),thin=C(201,240,255,50);
         void Stamp(string name,float x,float y,float w,float h,float a=0)=>Picture(ink[name],x,y,w,h,a);
         void Mark(string name,float x,float y,float s,Color tint,float a=0){
             var img=Draw<RawImage>(x,y,s,s,tint,a);img.texture=ink[name];
@@ -160,7 +160,7 @@ namespace Regatta
             if(g.page==Page.Audio){AdjustMix(x,click&&over>=0,d,accept,cancel);return;}
             g.sound.Navigate(cancel?-1:adjust!=0?2:1);
             if(g.page==Page.Home&&accept){
-                if(choice==0)g.StartGame();
+                if(choice==0){g.mode=2;g.StartGame();}
                 else if(choice==1)g.SetPage(Page.Setup);
                 else if(choice==2)g.SetPage(Page.Garage);
                 else if(choice==5)g.sound.radio.Next(1);
@@ -169,7 +169,7 @@ namespace Regatta
             else if(g.page==Page.Setup){
                 if(cancel||choice==5&&accept){g.SetPage(Page.Home);return;}
                 switch(choice){
-                    case 0:g.mode=(g.mode+d+4)%4;if(g.ballGame&&g.size%2!=0)g.size+=g.size<8?1:-1;break;
+                    case 0:g.mode=2;break;
                     case 1:if(!g.solo)g.crewSize=3-g.crewSize;break;
                     case 2:if(!g.solo)g.size=g.ballGame?2+2*((g.size/2-1+4+d)%4):2+(g.size-2+7+d)%7;break;
                     case 3:g.handling=(g.handling+d+3)%3;g.Save();break;
@@ -193,21 +193,21 @@ namespace Regatta
                 else if(choice==5&&accept)g.Home();
             }else if(g.page==Page.Results){
                 if(cancel||choice==2&&accept)g.Home();
-                else if(accept){if(choice==0)g.StartGame();else{g.Home();g.SetPage(Page.Setup);}}
+                else if(accept){if(choice==0){g.mode=2;g.StartGame();}else{g.Home();g.SetPage(Page.Setup);}}
             }
         }
         string Style=>g.handling==0?"Smooth":g.handling==1?"Sport":"Twitch";
-        string Stage=>g.ballGame?"Mare Arena":"Mare Cargo Circuit";
+        string Stage=>g.ballGame?"Meridian Arena":"Cargo Test Circuit";
         string Mode=>RaceDirector.modes[g.mode];
         void FrameLine(float x,float y,float w){Plate(x+w*.5f,y,w,1,C(131,209,232,70),0);}
         void Home(){
             Backdrop(null);
             float l=W*.055f,y=H*.5f,w=Min(440,W*.34f),mid=l+w*.5f;
-            Left("V E C T O R   /   H Y D R O   L E A G U E",l,44,16,aqua);
-            Left("VECTOR",l,y-284,112,frost,true);
-            Left("HYDRO LEAGUE",l+3,y-204,30,acid,true);
+            Left("V E L O C I T Y   /   W A T E R   A R E N A",l,44,16,aqua);
+            Left("VELOCITY",l,y-284,91,frost,true);
+            Left("WATER ARENA",l+3,y-204,30,aqua,true);
             FrameLine(l,y-166,w);
-            Button("Play "+Mode,mid,y-94,w,70,null,28);
+            Button("Quick match",mid,y-94,w,70,null,28);
             Button("Match setup",mid,y-15,w,66,null,29);
             Button("Garage",mid,y+62,w,66,null,30);
             Button("Pilot guide",mid,y+139,w,66,null,28);
@@ -219,7 +219,8 @@ namespace Regatta
             Left(Hydrocraft.Names[g.model]+"  /  "+RaceDirector.finishNames[g.paint],W*.50f,y+230,33,frost,true);
             Left("#"+g.number.ToString("00")+"    /    "+Hydrocraft.Stripes[g.stripe]+"    /    SPEC CLASS",W*.50f,y+266,17,aqua);
             if(g.sound.radio!=null){hits.Add(new Rect(W-365,H-104,335,78));RecordBadge(W-198,H-65,choice==5);}
-            Left("01 / LOCAL COMPETITION    •    120 HZ PHYSICS",l,H-48,14,dim);
+            Left("01 / MERIDIAN ARENA    •    120 HZ PHYSICS",l,H-48,14,dim);
+            Plate(W*.52f,H-48,2,25,aqua,0);Left("LOCAL ARENA SPORT",W*.52f+12,H-48,14,dim);
         }
         string Mission=>g.ballGame?"Drive the orb through the opposing goal. Two teams, two minutes.":g.rush?"Deliver 25 energy cells in 60 seconds.":g.practice?"Unlimited boost and all power modules. R resets.":"Secure cargo, knock loose rival payloads, and deliver to the active port.";
         void SettingBack(Texture2D picture){Backdrop(picture);}
@@ -228,9 +229,9 @@ namespace Regatta
             float l=W*.055f,x=l+253,y=H/2;
             Section("LOCAL COMPETITION",l,y-332);
             Left("MATCH SETUP",l,y-271,68,frost,true);
-            Option("Ruleset",Mode,x,y-150,506);
+            Option("Arena", "MERIDIAN",x,y-150,506,true);
             Option("Local pilots",g.solo?"Solo only":g.crewSize==1?"One":"Split screen",x,y-76,506,g.solo);
-            Option("Fleet size",g.solo?"One":g.ballGame?(g.size/2)+" v "+(g.size/2):g.size+" boats",x,y-2,506,g.solo);
+            Option("Team size",g.solo?"One":g.ballGame?(g.size/2)+" v "+(g.size/2):g.size+" boats",x,y-2,506,g.solo);
             Option("Handling",Style,x,y+72,506);
             Button("Launch",x-101,y+200,305,72,null,33);Button("Back",x+163,y+200,180,72,null,29);
             Left("Arrows to change     /     Enter to select",l,y+290,16,dim);
@@ -251,7 +252,7 @@ namespace Regatta
             Option("Stripe",Hydrocraft.Stripes[g.stripe],x,y-2,506);
             Option("Race number",g.number.ToString("00"),x,y+72,506);
             Button("Done",x-82,y+202,342,72,null,33);
-            Left("All three models share the same handling and collider.",l,y+278,18,dim);
+            Left("Spec-class handling. Match liveries carry team tint.",l,y+278,18,dim);
             Picture(preview.Art(g),W*.73f,y-28,W*.49f,H*.58f);
             Left(Hydrocraft.Names[g.model],W*.52f,y+222,43,acid,true);
             Left("SPEC CLASS / COMPETITION READY",W*.52f,y+265,16,aqua);
@@ -275,7 +276,7 @@ namespace Regatta
                 Left(two[i],l+568,h,z,i==0?aqua:frost);
                 Left(pad[i],l+894,h,z,i==0?aqua:frost);
             }
-            Left("Boost",l,y+184,19,acid);Left("Drive through a mint swirl for a burst. Hold boost for manual thrust.",l+97,y+184,19,frost);
+            Left("Boost",l,y+184,19,acid);Left("Cross a lit current for a burst. Hold boost for manual thrust.",l+97,y+184,19,frost);
             Left("Grind",l,y+218,19,acid);Left("Line up with a raised rail at speed. Steer and jump to launch in that direction.",l+97,y+218,19,frost);
             Left("Slide",l,y+252,19,acid);Left("Hold through a turn, then release under throttle for a burst.",l+97,y+252,19,frost);
             Button("Back",l+104,y+332,207,60,null,27);
@@ -379,11 +380,11 @@ namespace Regatta
         void Results(){
             float x=W/2,y=H/2,l=x-536;
             Plate(x,y,W,H,C(4,16,30,231),0);
-            string result=g.ballGame?(g.winner==0?"CYAN WINS":"ORANGE WINS"):g.testDrive?"STANDINGS":g.winner==-2?"TIME'S UP":g.winner<0?"DRAW":g.winner==0&&g.humans==1?"YOU WIN":g.boats[g.winner].nick.ToUpperInvariant()+" WINS";
+            string result=g.ballGame?(g.winner==0?"CYAN WINS":"CORAL WINS"):g.testDrive?"STANDINGS":g.winner==-2?"TIME'S UP":g.winner<0?"DRAW":g.winner==0&&g.humans==1?"YOU WIN":g.boats[g.winner].nick.ToUpperInvariant()+" WINS";
             Section("MATCH RESULTS",l,y-337);
             Left(result,l,y-275,65,frost,true);
             Right(Stage+"    /    "+Mode+"    /    "+Clock(g.time),x+530,y-259,19,dim);
-            string[] names={"PILOT",g.ballGame?"GOALS":"DELIVERED",g.ballGame?"TOUCHES":"HITS","RECOVERED","DISABLED"};
+            string[] names={"PILOT",g.ballGame?"GOALS":"DELIVERED",g.ballGame?"TOUCHES":"HITS",g.ballGame?"TEAM":"RECOVERED",g.ballGame?"CLASS":"DISABLED"};
             float[] pos={-410,-128,68,270,465};
             for(int i=0;i<5;i++)Tag(names[i],x+pos[i],y-183,16,aqua);
             foreach(var boat in g.boats){
@@ -392,11 +393,11 @@ namespace Regatta
                 Plate(l+4,r,5,42,boat.color,0);
                 Label(""+(n+1),l+41,r-1,24,dim);
                 Left(boat.nick,l+97,r,20,frost);
-                Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+(g.ballGame?g.flux.Touches[boat.id]:boat.hits),x+pos[2],r,20,frost);Tag(""+boat.stolen,x+pos[3],r,20,frost);Tag(""+boat.sunk,x+pos[4],r,20,frost);
+                Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+(g.ballGame?g.flux.Touches[boat.id]:boat.hits),x+pos[2],r,20,frost);Tag(g.ballGame?(Flux.Team(boat.id)==0?"CYAN":"CORAL"):""+boat.stolen,x+pos[3],r,20,g.ballGame?RaceDirector.TeamColor(boat.id):frost);Tag(g.ballGame?"SPEC":""+boat.sunk,x+pos[4],r,20,frost);
             }
             if(g.boats.Length<6){
                 var boat=g.boats[0];
-                Left(g.ballGame?"CYAN "+g.flux.Score[0]+"   –   "+g.flux.Score[1]+" ORANGE":g.rush?boat.score+" of 25 delivered":"Biggest payload     "+boat.best+" / 6",l,y+178,22,dim);
+                Left(g.ballGame?"CYAN "+g.flux.Score[0]+"   –   "+g.flux.Score[1]+" CORAL":g.rush?boat.score+" of 25 delivered":"Biggest payload     "+boat.best+" / 6",l,y+178,22,dim);
             }
             Button("Rematch",l+149,y+302,295,66);Button("Setup",l+435,y+302,232,66);Button("Home",l+693,y+302,232,66);
         }

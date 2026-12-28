@@ -32,7 +32,7 @@ namespace Regatta
             grandstand = new Material(Resources.Load<Shader>("Shaders/Grandstand"));
             grandstand.SetTexture("_Seats",atlas);
             glow = new Material(Resources.Load<Shader>("Shaders/Flood")) { name="Lens scatter" };
-            bowl = builder.stadium.Finish("VECTOR • Mare stadium",transform,grandstand);
+            bowl = builder.stadium.Finish("VELOCITY • Meridian arena",transform,grandstand);
             lamps = builder.halo.Finish("Flood • bloom",transform,glow);
             var shader=Resources.Load<Shader>("Shaders/Glasshouse");
             if (!shader || !shader.isSupported)
@@ -167,7 +167,7 @@ namespace Regatta
         public readonly Batch stadium=new Batch(),halo=new Batch();
         static Color32 C(int rgb)=>new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
         static readonly Color32 navy=C(0x091529),deep=C(0x030c18),blue=C(0x243e5d),slate=C(0x445c78),
-            pearl=C(0xe3f6ff),alloy=C(0x85adc5),ice=C(0x26e6ff),flame=C(0xff691e),white=C(0xf8ffff);
+            pearl=C(0xe3f6ff),alloy=C(0x85adc5),ice=C(0x36d9ff),flame=C(0xff5859),white=C(0xf8ffff);
         const float rad=2*PI/256;
         static Vector3 Dir(float s)=>new Vector3(Sin(rad*s),0,Cos(rad*s));
         static Vector3 P(float s,float radius,float y)=>Dir(s)*(Course.radius+radius)+Vector3.up*y;
@@ -186,30 +186,49 @@ namespace Regatta
             stadium.Quad(a-w+t,a-w,b-w,b-w+t,Lit(color,.53f),color);
         }
         public void Generate(){
+            Color32 carbon=C(0x131b2a),titanium=C(0x303949),pearl2=C(0xaab2bf),dim2=C(0x222b40);
             for(int i=0;i<256;i++){
-                float j=i+1;var team=Team(i+.5f);
-                // Impact rubber, anodized rail and floating LED board.
-                Strip(i,j,.04f,-.8f,.04f,.61f,deep,blue);
-                Strip(i,j,.04f,.61f,.095f,.77f,slate,alloy);
-                Strip(i,j,.095f,.77f,.095f,.94f,team,white,1);
-                Strip(i,j,.095f,.94f,1.18f,1.08f,navy,slate);
-                Strip(i,j,1.18f,1.08f,1.18f,3.98f,navy,blue,(i/8)%2==0?3:4,i/8,(i%8)/8f,((i%8)+1)/8f);
-                Strip(i,j,1.18f,3.98f,1.21f,4.16f,team,team,1);
-                Strip(i,j,1.21f,4.16f,3.65f,4.17f,pearl,slate);
-                Strip(i,j,3.65f,4.17f,3.65f,-.55f,navy,deep);
-                if(i%2==0)Strip(i,i+.08f,.005f,0,.005f,.75f,deep,deep);
+                float j=i+1;
+                var team=Team(i+.5f);
+                Strip(i,j,.03f,-.8f,.03f,.66f,deep,carbon);
+                Strip(i,j,.04f,.68f,.11f,.89f,team,team,1);
+                Strip(i,j,.11f,.89f,1.25f,1.12f,carbon,titanium);
+                Strip(i,j,1.25f,1.12f,1.25f,4.5f,dim2,carbon);
+                Strip(i,j,1.25f,4.5f,1.30f,4.74f,team,team,1);
+                Strip(i,j,1.30f,4.74f,3.8f,4.84f,carbon,titanium);
+                Strip(i,j,3.8f,4.84f,6.5f,7f,dim2,carbon);
+                Strip(i,j,6.5f,7f,12f,12.5f,carbon,titanium,2,i/8,(i%8)/8f,((i%8)+1)/8f);
+                Strip(i,j,12f,12.5f,12.7f,13.3f,pearl2,dim2);
+                Strip(i,j,12.7f,13.3f,14f,13.65f,team,team,1);
+                Strip(i,j,14f,13.65f,20f,18.8f,carbon,titanium,2,i/8,(i%8)/8f,((i%8)+1)/8f);
+                Strip(i,j,20f,18.8f,20.3f,19.05f,pearl2,pearl2,1);
+                Strip(i,j,20.3f,19.05f,21f,23.3f,carbon,dim2);
+                Strip(i,j,21f,23.3f,7f,26.4f,deep,carbon);
+                Strip(i,j,7f,26.4f,7.1f,26.72f,pearl2,pearl2,1);
+                if(i%4==0){
+                    Strip(i,i+.30f,1.19f,1.22f,1.19f,4.4f,deep,deep);
+                    Strip(i,i+.27f,6.1f,7.1f,6.1f,13.2f,pearl2,dim2);
+                    Strip(i,i+.27f,13.9f,14f,13.9f,19.6f,pearl2,dim2);
+                }
             }
+            // A sequence of illuminated structural ribs gives clear motion parallax
+            // without busy roof lattice or any additional contact geometry.
             for(int bay=0;bay<32;bay++){
-                float s=bay*8;
-                int rel=bay%16;
-                if(rel>=2&&rel<14) Stands(s);
-                else if(rel==1||rel==14) Suites(s);
-                else Deck(s);
+                float a=8*bay+.7f, b=a+1.4f;
+                var team=Team(a);
+                Strip(a,b,3.78f,4.85f,22f,24.2f,carbon,pearl2);
+                Strip(a,b,22f,24.2f,7f,26.3f,carbon,pearl2);
+                Strip(a,b,6.9f,26.05f,6.7f,26.2f,team,team,1);
             }
-            // The tip of each cantilever turns upward in the middle of its span.
-            for(int s=16;s<=112;s+=2){Truss(s);Truss(s+128);}
-            for(int i=0;i<8;i++)Tower(new float[]{13,43,85,115,141,171,213,243}[i]);
-            Coast();
+            for(int goal=0;goal<2;goal++){
+                float s=goal*128;var team=Team(s);
+                // Continuous illuminated end-zone grandstand board.
+                for(int j=-13;j<13;j++){
+                    Strip(s+j,s+j+1,3.5f,6f,3.5f,11.4f,carbon,carbon);
+                    Strip(s+j,s+j+1,3.45f,6f,3.45f,6.5f,team,team,1);
+                    Strip(s+j,s+j+1,3.45f,10.9f,3.45f,11.4f,team,team,1);
+                }
+            }
         }
         void Deck(float s){
             Strip(s,s+8,10,-1,10,3.5f,navy,blue);

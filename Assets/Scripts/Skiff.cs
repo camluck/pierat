@@ -93,7 +93,7 @@ namespace Regatta
             rb.interpolation=RigidbodyInterpolation.Interpolate;rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             rb.centerOfMass=new Vector3(0,.425f,-.05f);rb.inertiaTensor=new Vector3(312,305,240)*(t.mass/210);
             rb.inertiaTensorRotation=Quaternion.identity;
-            rig=Hydrocraft.Make(transform,id==0?g.model:id%3,id==0?RaceDirector.finishes[g.paint]:Color.Lerp(color,new Color(.08f,.12f,.18f),.36f),color,id==0?g.number:id+11,id==0?g.stripe:id%3);
+            rig=Hydrocraft.Make(transform,id==0?g.model:id%3,id==0?(g.ballGame?Color.Lerp(RaceDirector.finishes[g.paint],color,.43f):RaceDirector.finishes[g.paint]):Color.Lerp(color,new Color(.08f,.12f,.18f),.27f),color,id==0?g.number:id+11,id==0?g.stripe:id%3);
             for(int i=0;i<6;i++){
                 tools[i]=VectorArt.Gear(transform,i,color);tools[i].SetActive(false);
                 tray[i]=VectorArt.Tray(transform,i+1,color);tray[i].SetActive(false);
