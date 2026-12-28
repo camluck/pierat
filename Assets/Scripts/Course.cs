@@ -126,23 +126,22 @@ namespace Regatta
             int[] indices={0,2,3,0,3,1,2,6,7,2,7,3,4,5,7,4,7,6,0,1,5,0,5,4,0,4,6,0,6,2,1,3,7,1,7,5};
             Solid(Block("Launch",pos,yaw),vertices,indices,true,deck);
         }
-        public Transform root;bool sportsArt;
+        public Transform root;
         public TideLook look;
         public GameObject Art(string key,Vector3 p,float angle=0){
-            var go=sportsArt?VectorArt.Make(key,root):RegattaArt.Make(key,root,look.Solid);
+            var go=RegattaArt.Make(key,root,look.Solid);
             go.transform.SetPositionAndRotation(p,Yaw(angle));return go;
         }
         GameObject Block(string name,Vector3 p,float a){
             var go=new GameObject(name); go.layer=terrain;go.transform.SetParent(root,false);go.transform.SetPositionAndRotation(p,Yaw(a));return go;
         }
-        public Course(Transform parent,TideLook dressing,bool bath,bool race,Handling tuning,bool sport=false,bool ball=false){
-            root=parent;look=dressing;sportsArt=sport;
+        public Course(Transform parent,TideLook dressing,bool bath,bool race,Handling tuning){
+            root=parent;look=dressing;
             rubber=Surface("Waxed hull",.058f,tuning.hullBounce);
             bank=Surface("Sea wall",.018f,tuning.wallBounce);
             bank.bounceCombine=PhysicsMaterialCombine.Average;
             deck=Surface("Ramp",.012f,.018f);
-            if(ball){Breakwater();return;}
-            if(!sport)Art(bath?"bath":"backdrop",Vector3.zero).transform.localScale=new Vector3(scale,1.45f,scale);
+            Art(bath?"bath":"backdrop",Vector3.zero).transform.localScale=new Vector3(scale,1.45f,scale);
             foreach(var o in rocks){
                 var a=Art((bath?"bath_":"")+o.art,o.p,Atan2(o.p.x,o.p.z)*Rad2Deg*.55f);
                 a.transform.localScale=Vector3.one*(o.r/6);

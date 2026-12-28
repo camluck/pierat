@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 [InitializeOnLoad]
 public static class SeaTrials
 {
-    const string Menu = "Vector/Legacy baseline trials %#k";
+    const string Menu = "Pie Rat/Run sea trials %#k";
     const string Harbor = "Assets/Harbor.unity";
     const string Key = "Regatta.SeaTrials.";
     static readonly string[] Frames = { "title", "grid", "pickup", "ramp", "delivery", "dodge" };
@@ -55,7 +55,7 @@ public static class SeaTrials
         string path = Path.Combine(Application.dataPath, "..", "Builds", "Trials",
             DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
         path = Directory.CreateDirectory(path).FullName;
-        File.WriteAllText(Path.Combine(path, "report.txt"), "Archived handling trials | Harbor | UTC "
+        File.WriteAllText(Path.Combine(path, "report.txt"), "Pie Rat sea trials | Harbor | Bot Brawl | UTC "
             + DateTime.UtcNow.ToString("u") + Environment.NewLine);
         folder = path;
         errors = warnings = 0;

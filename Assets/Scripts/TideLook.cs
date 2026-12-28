@@ -70,7 +70,7 @@ namespace Regatta
                 key.shadowBias = .034f;
                 key.shadowNormalBias = .24f;
                 key.shadowNearPlane = .28f;
-                key.color = new Color(.94f,.97f,1f);
+                key.color = new Color(1f,.948f,.842f);
                 key.intensity = 1.15f;
 
                 QualitySettings.shadows = ShadowQuality.All;
@@ -97,14 +97,15 @@ namespace Regatta
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = (bath ? .0039f : .0054f) / Course.scale;
-            RenderSettings.fogColor = new Color(.36f,.59f,.72f);
+            RenderSettings.fogColor = new Color(.57f,.88f,.99f);
             if (water.HasProperty(Bath))
             {
                 water.SetFloat(Bath, bath ? 1 : 0);
                 for(int i=0;i<shoals.Length;i++)
                 {
                     if (i>=Course.rocks.Length) { shoals[i]=new Vector4(2000,2000,0,0); continue; }
-                    shoals[i]=new Vector4(2000,2000,0,0);
+                    var rock=Course.rocks[i];
+                    shoals[i]=new Vector4(rock.p.x,rock.p.z,rock.r,0);
                 }
                 water.SetVectorArray(Rocks, shoals);
                 water.SetVector(Basin,new Vector4(Course.radius,68f*Course.scale,Course.scale,0));
@@ -116,7 +117,6 @@ namespace Regatta
 
         // _Goal packs horizontal location and radius. Zero suppresses all scoring FX.
         static readonly int JetCenters=Shader.PropertyToID("_Jets");
-        public void Field(bool orb){if(water)water.SetFloat("_FieldSport",orb?1:0);}
         public void Jets(Vector4[] jets){if(water)water.SetVectorArray(JetCenters,jets);}
 
         public void Goal(Vector3 center, float radius)

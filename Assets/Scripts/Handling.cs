@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Regatta
 {
-    [CreateAssetMenu(menuName="Vector/Handling profile")]
+    [CreateAssetMenu(menuName="Pie Rat/Handling profile")]
     public class Handling : ScriptableObject
     {
         [Header("Hull • kg, metres, seconds")]

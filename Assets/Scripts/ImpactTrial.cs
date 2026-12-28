@@ -123,7 +123,7 @@ namespace Regatta
             folder=path;
             a=game.boats[0];
             b=game.boats[1];
-            report.AppendLine(Invariant($"Archived handling baseline | {Application.unityVersion} | {1/Time.fixedDeltaTime:F0} Hz | Sunstroke Cay"));
+            report.AppendLine(Invariant($"Pie Rat | {Application.unityVersion} | {1/Time.fixedDeltaTime:F0} Hz | Sunstroke Cay"));
             report.AppendLine("Times relative to setup, m, s, kg, degrees, rad/s. Speed is horizontal. Vectors are world x/y/z.");
             report.AppendLine("Depth is deepest negative contact separation. Overlap is sampled from colliders after solving.");
             report.AppendLine("Before = start of impact step. Solver = first contact callback. Follow-up includes game impulses.");

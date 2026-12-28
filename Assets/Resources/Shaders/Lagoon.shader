@@ -2,8 +2,7 @@ Shader "Regatta/Lagoon"
 {
     Properties
     {
-        _Bath ("Water lighting profile", Float) = 0
-        _FieldSport ("Orb field marks", Float) = 0
+        _Bath ("Bubble bath", Float) = 0
         _Goal ("Delivery ring", Vector) = (0,0,0,0)
     }
     SubShader
@@ -12,7 +11,7 @@ Shader "Regatta/Lagoon"
         Cull Off
         CGINCLUDE
         #include "Paint.cginc"
-        float _Bath, _FieldSport;
+        float _Bath;
         float4x4 _WashView;
         float _WashAmount;
         sampler2D _WashMap;
@@ -211,10 +210,10 @@ Shader "Regatta/Lagoon"
                 lace+=prStripe(foamEdge-1.41,.030,.14)*smoothstep(.30,.58,b)*.91;
                 lace+=prStripe(foamEdge-2.41,.015,.10)*smoothstep(.51,.76,brush)*.78;
 
-                float3 deep=lerp(float3(.016,.14,.28),float3(.018,.23,.38),_Bath);
-                float3 azure=lerp(float3(.034,.46,.59),float3(.085,.54,.67),_Bath);
+                float3 deep=lerp(float3(.026,.256,.58),float3(.008,.46,.80),_Bath);
+                float3 azure=lerp(float3(.022,.776,.82),float3(.105,.844,.90),_Bath);
                 float3 c=lerp(deep,azure,saturate(.12+large*.64+.22*a+.14*patchMask));
-                c=lerp(c,float3(.12,.63,.66),shallow*.58);
+                c=lerp(c,float3(.20,.949,.825),shallow*.79);
                 c+=float3(.068,.074,.055)*patchMask*nearFade;
                 c+=float3(.144,.101,.058)*crest*nearFade;
                 c+=float3(.062,.047,.021)*caustic*nearFade;
@@ -224,7 +223,7 @@ Shader "Regatta/Lagoon"
                 float beyond=smoothstep(48.,_Basin.x,dist);
                 float ocean=prNoise(.037*uv+flow*.15);
                 c=lerp(c,lerp(deep,azure,.31+.53*ocean),beyond*.64*(1.-shallow));
-                c=lerp(c,float3(.34,.60,.72),.40*horizon*smoothstep(12.,_Basin.x,dist));
+                c=lerp(c,float3(.46,.89,.996),.47*horizon*smoothstep(12.,_Basin.x,dist));
                 c*=lerp(float3(.48,.66,.83),float3(1,1,1),shadow);
                 // Project real scenery in each viewport. Fracture the image into
                 // broad strokes so that the moving line of play remains readable.
@@ -250,7 +249,7 @@ Shader "Regatta/Lagoon"
                 float3 n=normalize(float3(.42*twist.x+.12*(brush-.5),1.,.58*twist.y));
                 float lit=saturate(dot(n,normalize(v+_WorldSpaceLightPos0.xyz)));
                 float sun=smoothstep(.93,.997,lit);
-                c+=float3(.35,.39,.46)*nearFade*shadow*(twinkle+.19*sun);
+                c+=float3(.82,.70,.49)*nearFade*shadow*(twinkle+.43*sun);
                 float white=saturate(lace+turbulence.x);
                 c=lerp(c,lerp(float3(.55,.90,.97),float3(.99,1.,.99),shadow),white);
 
@@ -278,20 +277,11 @@ Shader "Regatta/Lagoon"
                     float wave=frac(t*.67);
                     float pulse=prStripe(arc+1.59*(1.-wave),.007,.117)*sin(wave*3.14159);
                     float zone=1.-smoothstep(-2.,1.39,arc);
-                    c=lerp(c,float3(.94,.64,.13),.18*zone);
-                    c+=float3(.46,.29,.04)*exp2(-2.12*abs(arc));
+                    c=lerp(c,float3(.07,.993,.735),.43*zone);
+                    c+=float3(.56,.41,.04)*exp2(-2.12*abs(arc));
                     c=lerp(c,float3(1.,1.,.81),saturate(ring+.55*pulse));
                 }
                 half4 result=half4(prLinear(saturate(c)),1);
-                float2 pitchPos=i.world.xz;
-                float inside=1.-smoothstep(138.,139.,length(pitchPos));
-                float centerRing=1.-smoothstep(.32,.75,abs(length(pitchPos)-19.));
-                float stripeMid=(1.-smoothstep(.25,.75,abs(pitchPos.y)))*step(21.,abs(pitchPos.x));
-                float goalLine=(1.-smoothstep(.2,.65,abs(abs(pitchPos.y)-123.)))*step(abs(pitchPos.x),24.5);
-                float lane=(1.-smoothstep(.23,.65,abs(abs(pitchPos.x)-34.)))*step(92.,abs(pitchPos.y))*step(abs(pitchPos.y),123.);
-                float front=(1.-smoothstep(.23,.65,abs(abs(pitchPos.y)-92.)))*step(abs(pitchPos.x),34.);
-                float3 fieldColor=pitchPos.y<0?float3(.27,.91,1.):float3(1.,.53,.20);
-                result.rgb=lerp(result.rgb,fieldColor,saturate((goalLine+lane+front)*.88+(centerRing+stripeMid)*.64)*inside*_FieldSport);
                 UNITY_APPLY_FOG(i.fogCoord,result);
                 return result;
             }
