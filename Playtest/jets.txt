@@ -1,0 +1,50 @@
+Sunstroke Cay | swirl (0, -78) | throttle only | 1615x975 | 60 fps
+t(s) x y z speed(m/s) currentTime(s) currents boostInput boostActive fuel wet
+0.017 0.00 0.07 -103.19 0.57 0.000 0 False False 100.0 True
+0.100 0.00 0.03 -103.01 3.37 0.000 0 False False 100.0 True
+0.200 0.01 0.01 -102.50 6.66 0.000 0 False False 100.0 True
+0.300 0.01 0.01 -101.65 9.89 0.000 0 False False 100.0 True
+0.400 0.00 0.02 -100.49 13.06 0.000 0 False False 100.0 True
+0.500 0.00 0.03 -99.02 16.15 0.000 0 False False 100.0 True
+0.600 0.00 0.04 -97.27 18.32 0.000 0 False False 100.0 True
+0.700 0.00 0.04 -95.38 19.38 0.000 0 False False 100.0 True
+0.800 0.00 0.02 -93.42 19.89 0.000 0 False False 100.0 True
+01-approach t=0.883s z=-91.75 speed=20.11 m/s remaining=0.000s
+0.900 -0.01 0.01 -91.41 20.14 0.000 0 False False 100.0 True
+1.000 -0.01 0.00 -89.39 20.26 0.000 0 False False 100.0 True
+1.100 -0.01 0.00 -87.36 20.32 0.000 0 False False 100.0 True
+1.200 0.00 -0.01 -85.33 20.34 0.000 0 False False 100.0 True
+1.300 0.00 -0.03 -83.29 20.36 0.000 0 False False 100.0 True
+Trigger t=1.367s z=-81.68 | previous frame 20.36 m/s | first burst frame 35.87 m/s | remaining 0.842s
+1.400 0.00 -0.04 -80.46 36.75 0.808 1 False True 100.0 True
+1.500 0.00 -0.03 -76.65 39.35 0.708 1 False True 100.0 True
+02-burst t=1.517s z=-75.99 speed=39.78 m/s remaining=0.692s
+1.600 0.01 -0.03 -72.57 41.90 0.608 1 False True 100.0 True
+1.700 0.01 -0.02 -68.29 42.95 0.508 1 False True 100.0 True
+1.800 0.01 -0.02 -63.98 43.11 0.408 1 False True 100.0 True
+03-half-second t=1.867s z=-61.11 speed=43.02 m/s remaining=0.342s
+1.900 0.01 0.00 -59.68 42.99 0.308 1 False True 100.0 True
+2.000 0.01 0.00 -55.37 43.16 0.208 1 False True 100.0 True
+2.100 0.01 0.02 -51.06 43.02 0.108 1 False True 100.0 True
+2.200 0.01 0.02 -46.75 43.20 0.008 1 False True 100.0 True
+Timer expired t=2.217s | observed duration 0.850s | speed 42.53 m/s
+2.300 0.01 0.03 -42.70 38.61 0.000 1 False False 100.0 True
+2.400 0.01 0.03 -38.96 36.54 0.000 1 False False 100.0 True
+2.500 0.01 0.03 -35.36 35.65 0.000 1 False False 100.0 True
+2.600 0.00 0.02 -31.84 34.91 0.000 1 False False 100.0 True
+2.700 0.00 0.02 -28.38 34.18 0.000 1 False False 100.0 True
+04-recovery t=2.717s z=-27.82 speed=34.06 m/s remaining=0.000s
+2.800 0.00 0.01 -25.01 33.47 0.000 1 False False 100.0 True
+2.900 0.00 0.58 -21.77 30.02 0.000 1 False False 100.0 True
+3.000 0.00 1.33 -18.83 28.83 0.000 1 False False 100.0 True
+3.100 -0.01 2.06 -16.02 27.62 0.000 1 False False 100.0 True
+3.200 -0.02 2.63 -13.32 27.00 0.000 1 False False 100.0 True
+3.300 -0.03 2.95 -10.65 26.95 0.000 1 False False 100.0 False
+3.400 -0.05 3.01 -7.97 26.95 0.000 1 False False 100.0 False
+3.500 -0.06 2.82 -5.28 26.95 0.000 1 False False 100.0 False
+3.600 -0.08 2.36 -2.59 26.95 0.000 1 False False 100.0 False
+3.700 -0.09 1.65 0.10 26.95 0.000 1 False False 100.0 False
+3.800 -0.10 0.67 2.79 26.95 0.000 1 False False 100.0 False
+3.900 -0.11 -0.08 5.47 26.67 0.000 1 False False 100.0 True
+m/s | approach 20.11 | before 20.36 | peak 43.20 | +0.5s from trigger 43.02 | +0.5s from expiry 34.06 | final 26.67 | count 1 | remaining 0.000s
+Complete

@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ef8fa2af7c384be3a6ca0e7c430dc8c, type: 3}
+  m_Name: Handling
+  m_EditorClassIdentifier: 
+  mass: 210
+  gravity: 26
+  spring: 205
+  damping: 22
+  recovery: 58
+  cruise: 21
+  limit: 36
+  acceleration: 34
+  brake: 47
+  jet: 34
+  yaw: 3.37
+  grip: 9.3
+  slideGrip: 1.55
+  yawResponse: 16
+  jump: 11.8
+  dodge: 15.3
+  flipTime: .46
+  airRate: 2.8
+  ramThreshold: 11
+  sinkDelay: 2.2
+  hullBounce: 0.34
+  wallBounce: 0.35
+  slideRecovery: 0.31
+  impactRecovery: 0.32
+  wallAssist: 0.67

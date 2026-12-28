@@ -1,0 +1,12 @@
+Native view 1615x975 | clearance from boat center, metres | speed m/s
+Cay-01-far t=1.567 clearance=44.90 speed=20.37 p=(-22.21, 0.02, -92.22) heading=(0.44, 0.00, -0.90)
+Cay-02-near t=3.017 clearance=17.64 speed=34.10 p=(-7.75, -0.01, -121.86) heading=(0.44, 0.00, -0.90)
+contact t=3.500 point=(0.50, 0.83, -139.87) closing=34.43
+Cay-03-impact t=3.533 clearance=1.91 speed=16.21 p=(0.73, 0.01, -137.84) heading=(0.72, 0.00, -0.69)
+Cay-04-redirect t=4.567 clearance=8.55 speed=20.37 p=(19.40, 0.03, -129.75) heading=(0.90, 0.00, 0.44)
+Bath-01-far t=1.567 clearance=44.90 speed=20.37 p=(40.78, -0.01, 85.64) heading=(0.91, 0.00, 0.42)
+Bath-02-near t=3.017 clearance=17.84 speed=33.65 p=(70.46, -0.01, 99.48) heading=(0.91, 0.00, 0.42)
+contact t=3.508 point=(88.41, 0.86, 108.41) closing=34.21
+Bath-03-impact t=3.533 clearance=1.85 speed=16.84 p=(87.27, 0.04, 106.77) heading=(0.99, 0.00, 0.17)
+Bath-04-redirect t=4.567 clearance=8.32 speed=20.37 p=(96.91, -0.03, 88.79) heading=(0.42, 0.00, -0.91)
+Finished

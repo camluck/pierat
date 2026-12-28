@@ -1,0 +1,72 @@
+# Pie-Rat Bomb Brigade • Unity playtest 03
+
+![Pie-Rat Bomb Brigade](Playtest/Title.png)
+
+## Play in a desktop browser
+
+The WebGL 2 player uses the same Unity scene and 120 Hz boat physics as the native builds. Click the game to enable sound and give it keyboard focus. Press Enter for a brawl and hold W through the opening swirl. P pauses even in fullscreen. Keyboard or gamepad required. Multiplayer is local split-screen.
+
+## First run in Unity
+
+Open PieRat in Unity 6000.6.7f1. Open Assets/Harbor.unity and press Play. The scene owns a RaceDirector and a serialized Handling profile. The unmodified first import creates these assets if missing. Both arenas are assembled from the shared mesh catalogue when the round loads. Build a player with **Pie Rat → Build Mac** or **Pie Rat → Build Windows**. For the browser, install Web Build Support and select **Pie Rat → Build Web**. Output goes under Builds.
+
+In the standalone player, press Enter to start Bot Brawl. Hold W when the countdown begins. Drive straight through the mint swirl to launch down the pastry trail. Stay on the throttle past the ramp and the purple crates, then cross the gold delivery ring to serve your cargo. Hook left, hold E through a turn and release it under throttle to launch back down the lane. Try blasting a loaded rival just before it reaches the fish. Its pies are yours for the taking.
+
+## Rules
+
+- **Bot Brawl** runs two minutes. The most pies served wins. A tied lead is a draw.
+- **Solo Rush** asks for 25 pies in 60 seconds. Pack six at a time for a five-trip route.
+- **Circuit** is a two-lap race with nine checkpoints per lap. Keep your speed through the bends. Take the highlighted gate in sequence.
+- **Free Play** gives unlimited boost, all six weapons and a reset on R.
+- Pick Sunstroke Cay or Tub Trouble in Match setup. Both use the same course geometry and sightlines for handling comparisons. Brawl and Circuit support one or two people locally, with bots filling out two to eight boats.
+- Crossing the gold ring banks all cargo and restores four hull per pie. The fish moves every 45 seconds. A blue marker forecasts its next location six seconds ahead of time.
+- Every 10 damage spills a pie. You get 1.2 seconds to steal a rival's spill before they can reclaim it. Sinking spills everything. Hits and knockouts affect possession. Only deliveries award points.
+- Drive through purple crates to add weapons. The Haymaker lunges, the cheese gun fires on hold, urchins punish close passes, claws catch boats beside the bow, the propeller shreds close rivals, and the plunger pulls on boats or terrain.
+- **Water boosts** trigger as you cross a swirl. Each burst lasts 0.85 seconds and costs no fuel. Pies, gates and crates no longer give boost. Hold Shift for additional manual thrust between swirls.
+- Line up with either end of a mint rail at speed. The boat catches automatically and refills boost. Steer and jump to launch sideways, then dodge in the air. Avoid the red warning circles or hop over the tentacle slam.
+
+## Controls
+
+| Action | Pilot one | Pilot two | Common pad layout |
+| --- | --- | --- | --- |
+| Forward, reverse | W, S or right mouse for forward | Up, Down | Left stick vertical |
+| Turn | A, D | Left, Right | Left stick horizontal |
+| Boost | Left Shift | Slash | B |
+| Slide or roll in air | E | Period | LB |
+| Jump and directional dodge | Space twice | Comma twice | Y twice |
+| Fire | F or left mouse | M | A |
+| Swap | Q, mouse wheel or 1–6 | N | RB |
+| Rear view | Hold C | Hold B | X |
+| Target camera | V | J | Left stick click |
+
+Arrows or WASD navigate the menus. Enter selects and Esc goes back or pauses. H hides hints. M toggles sound in menus and one-player matches. In split screen one connected gamepad goes to the second pilot, two pads are assigned in device order. Joystick indices depend on the device and OS.
+
+## Handling lab
+
+Edit **Assets/Handling.asset** in the Inspector. Keep a copy of the original profile for comparisons. Use the same starting lane on each run.
+
+1. Start with the low-speed pivot. Adjust yaw and yaw response for the time between turning the wheel and getting the stern around.
+2. Compare a regular turn to a slide at full speed. Grip scales lateral acceleration against sideways velocity. Lower slide grip extends the drift. Holding the slide through a turn for 0.42 seconds arms a release impulse.
+3. Take the center ramp under throttle and again under boost. Spring and damping govern water recovery. Thrust follows the bow in the air. Pull back and boost to climb. Hold slide and steer to roll.
+4. Jump, then press jump with a direction. Dodge governs the change in velocity. Flip time sets the duration of the angular controller. Try clipping another hull mid-flip.
+5. Run **Pie Rat → Run sea trials** from the clean Harbor scene. The editor checks the opening route, records positions, cargo, banked points and the second jump, and saves Game View captures and a report under Builds/Trials.
+
+The boat is a dynamic Unity Rigidbody with a capsule, tuned inertia, four independent buoyancy samples, custom gravity, continuous collision detection and a 120 Hz fixed step. Throttle, lateral grip, boost, pitch, yaw, roll and flip recovery apply forces and torques. Directional dodges and weapons use impulses. The rail applies a damped attraction perpendicular to its tangent. The water surface is analytic, with light visual waves. Physical contacts and arena obstacles remain in PhysX. This is an arcade handling model.
+
+## Project guide
+
+- Assets/Scripts/Skiff.cs and Handling.cs contain boat motion, damage feedback, controls and tuning.
+- RaceDirector.cs, Combat.cs, Course.cs and Bot.cs run the match.
+- RegattaArt.cs reads static mesh buffers from Resources/Regatta.bytes and animates the individual parts in C#. TideLook.cs and Resources/Shaders cover the sea, sky, paint and foam. Juice.cs synthesizes audio and batches trails, spray and impacts.
+- Deck.cs and Scoreboard.cs draw native uGUI menus and HUD. Chase.cs drives the camera.
+- Barlow-LICENSE.txt, Inter-LICENSE.txt and Font-License.txt cover the typefaces. This independent prototype uses the supplied brief and earlier playtest design. It includes no extracted Windows executables or code from the compiled reference build. Online services and matchmaking are outside this local slice.
+
+## Wide water
+
+The playable diameter is 279.5 m. At cruise speed a full crossing takes about 14 seconds. A full tank gives 3.85 seconds of sustained thrust, and the reserve recovers with time, grinds and clean landings. Islands keep much smaller footprints relative to the water. The minimap shows your heading in white, rivals in their boat colors and the current destination in gold.
+
+In the native player, press F8 at the title screen to start a hands-off diagnostic run through the opening line, ramp, delivery, flip and a split-screen circuit on the second course. Esc cancels the run. Each trial uses its own timestamped folder in Trials under Unity’s persistent data folder or the project Builds folder. It saves screenshots and a position log, then returns to the title screen.
+
+The WebGL and Apple silicon players use Unity 6000.6.7f1. The custom water, sky and toon shaders use Unity's Built-in Render Pipeline. Keep the supplied editor version for this branch. Mac builds are ad hoc signed for local testing.
+
+See **Playtest/Guide.md** for the camera match, wall handling, visual changes and native test controls.

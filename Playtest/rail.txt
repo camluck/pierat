@@ -1,0 +1,33 @@
+Sunstroke Cay | 1615x975 | simulation 120 Hz | 60 fps capture
+t(s) position(m) speed(m/s) vertical(m/s) rail wet
+0.017 (67.19, 0.05, 79.89) 20.93 -0.08 0 True
+0.250 (70.49, -0.01, 76.39) 20.47 -0.15 0 True
+0.517 (74.23, 0.00, 72.43) 20.39 0.13 0 True
+0.767 (77.72, -0.01, 68.72) 20.37 -0.25 0 True
+01-entry 0.783s | height -0.01m | bow vs rail 0.0 deg | camera vs bow 0.0 deg
+1.017 (81.22, 0.01, 65.01) 20.37 0.33 0 True
+Caught at 1.067s | velocity alignment 1.000
+1.267 (85.77, 1.93, 60.18) 32.91 8.40 -1 False
+1.517 (91.86, 3.55, 53.61) 37.46 5.65 -1 False
+1.767 (98.17, 4.93, 46.49) 38.38 5.42 -1 False
+2.017 (104.25, 6.25, 39.03) 38.61 5.12 -1 False
+2.250 (109.51, 7.39, 31.70) 38.71 4.64 -1 False
+2.500 (114.42, 8.45, 23.36) 38.80 3.85 -1 False
+2.750 (118.18, 9.27, 14.42) 38.89 2.66 -1 False
+3.000 (120.30, 9.73, 4.95) 38.96 1.01 -1 False
+02-grind 3.083s | height 9.78m | bow vs rail 7.6 deg | camera vs bow 12.2 deg
+3.250 (120.33, 9.74, -4.77) 38.97 -0.88 -1 False
+Jump requested at 3.433s | u=0.591 | height 9.45m
+Released at 3.450s | velocity (-10.54, 10.88, -39.95)
+3.500 (118.32, 10.14, -14.38) 39.42 9.58 0 False
+3.750 (115.94, 11.69, -23.40) 36.38 3.08 0 False
+03-pop 3.800s | height 11.81m | bow vs rail 15.0 deg | camera vs bow 9.7 deg
+4.000 (113.63, 11.62, -32.14) 36.04 -3.42 0 False
+4.250 (111.34, 9.93, -40.85) 36.00 -9.92 0 False
+4.500 (109.04, 6.61, -49.56) 36.00 -16.42 0 False
+4.750 (106.74, 1.66, -58.26) 36.00 -22.92 0 False
+Splashdown at 4.833s | airtime 1.383s
+04-landing 4.917s | height -0.12m | bow vs rail 29.7 deg | camera vs bow 0.3 deg
+5.000 (104.53, -0.06, -66.85) 34.63 0.74 0 True
+5.250 (102.52, -0.01, -75.04) 32.86 -0.08 0 True
+Complete | peak on rail 9.79m | peak in air 11.86m | 4/4 frame requests
