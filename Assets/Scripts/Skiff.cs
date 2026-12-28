@@ -6,7 +6,7 @@ namespace Regatta
 {
     public sealed class Skiff:MonoBehaviour
     {
-        public static readonly string[] mounts={"Haymaker","Cheese gun","Urchins","Crab claws","Propeller","Plunger"};
+        public static readonly string[] mounts={"RAM PULSE","ION BOLT","REPULSOR","GRAPPLE","ROTOR","TETHER"};
         public static readonly float[] cooldown={.78f,.235f,2.2f,1.05f,2.75f,2.1f};
         public int id,cargo,score,weapon,rack,passed,hp,sunk,stolen,hits,lost,best;
         public string nick;
@@ -84,7 +84,7 @@ namespace Regatta
 
         public void Init(RaceDirector game,int index){
             g=game;t=g.tune;id=index;
-            nick=(g.humans==2&&id<2?"P"+(id+1):RaceDirector.crew[id]);color=RaceDirector.livery[id];
+            nick=(g.humans==2&&id<2?"P"+(id+1):RaceDirector.crew[id]);color=g.ballGame?RaceDirector.TeamColor(id):RaceDirector.livery[id];
             name=nick+" • hydroplane";gameObject.layer=hull;
             var shell=gameObject.AddComponent<CapsuleCollider>();
             shell.direction=2;shell.height=4.15f;shell.radius=1.13f;shell.center=new Vector3(0,.84f,.04f);shell.sharedMaterial=g.course.rubber;
@@ -93,11 +93,10 @@ namespace Regatta
             rb.interpolation=RigidbodyInterpolation.Interpolate;rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             rb.centerOfMass=new Vector3(0,.425f,-.05f);rb.inertiaTensor=new Vector3(312,305,240)*(t.mass/210);
             rb.inertiaTensorRotation=Quaternion.identity;
-            rig=RegattaArt.Make("boat"+id,transform,g.look.Solid);
-            Shipwright.Dress(rig,g.look.Solid,id);
+            rig=Hydrocraft.Make(transform,id==0?g.model:id%3,id==0?RaceDirector.finishes[g.paint]:Color.Lerp(color,new Color(.08f,.12f,.18f),.36f),color,id==0?g.number:id+11,id==0?g.stripe:id%3);
             for(int i=0;i<6;i++){
-                tools[i]=RegattaArt.Make("weapon"+i,transform,g.look.Solid);tools[i].SetActive(false);
-                tray[i]=RegattaArt.Make("cargo"+(i+1),transform,g.look.Solid);tray[i].SetActive(false);
+                tools[i]=VectorArt.Gear(transform,i,color);tools[i].SetActive(false);
+                tray[i]=VectorArt.Tray(transform,i+1,color);tray[i].SetActive(false);
             }
             cord=new GameObject("Reel").AddComponent<LineRenderer>();cord.transform.SetParent(transform,false);
             cord.sharedMaterial=g.look.Foam;cord.positionCount=3;cord.widthMultiplier=.1f;cord.startColor=cord.endColor=new Color(1,.63f,.03f,1);cord.enabled=false;
@@ -133,19 +132,18 @@ namespace Regatta
         public void Equip(int n){
             if((rack&(1<<n))==0||dead>0)return;
             if(n!=weapon){tools[weapon].SetActive(false);reel=active=kick=0;}
-            weapon=n;tools[n].SetActive(true);
+            weapon=n;tools[n].SetActive(!g.ballGame);
         }
         public void Cycle(int d){
             for(int i=1;i<=6;i++){int n=(weapon+i*d+6)%6;if((rack&(1<<n))!=0){Equip(n);break;}}
-            if(rack==1)Say("Find a purple crate");
+            if(rack==1)Say("FIND A POWERUP");
         }
         public void Paint(){
             bool alive=dead<=0;
             g.fx.Drive(id,speed,boost,slide,!wet,alive,rail!=0);
             if(!alive)return;
             if(cargo!=visible){if(visible>0)tray[visible-1].SetActive(false);if(cargo>0)tray[cargo-1].SetActive(true);visible=cargo;}
-            RegattaArt.PoseBoat(rig,g.time,cmd.turn,speed,boost);
-            RegattaArt.PoseWeapon(tools[weapon],g.time,Max(kick,active>0?1:0));
+            Hydrocraft.Pose(rig,g.time,cmd.turn,speed,boost);
             cord.enabled=reel>0;
             if(cord.enabled){
                 var a=transform.TransformPoint(new Vector3(-1.33f,1.14f,1.26f));
@@ -157,7 +155,7 @@ namespace Regatta
         void Push(Vector3 a)=>rb.AddForce(a,ForceMode.Acceleration);
         public void Drive(float dt){
             if(dead>0){dead-=dt;if(dead<=0)Spawn();return;}
-            if(bot!=null)cmd=bot.Think(this,g,dt);
+            if(bot!=null&&!g.ballGame)cmd=bot.Think(this,g,dt);
             incoming=rb.linearVelocity;
             jolt=Max(0,jolt-dt*4.8f);
             peel-=dt;shoreTime-=dt;waterGrace-=dt;glide-=dt;release-=dt;
@@ -169,8 +167,8 @@ namespace Regatta
             flash=Max(0,flash-dt*2.3f);shock=Max(0,shock-dt*3.3f);kick=Max(0,kick-dt*3.6f);impact=Max(0,impact-dt*6);
             active-=dt;reel-=dt;
             if(cmd.jump)buffer=.115f;else buffer-=dt;cmd.jump=false;
-            if(cmd.change!=0){Cycle(cmd.change);cmd.change=0;}
-            if(cmd.fire&&ready[weapon]<=g.time)g.Fire(this);
+            if(!g.ballGame){if(cmd.change!=0){Cycle(cmd.change);cmd.change=0;}
+            if(cmd.fire&&ready[weapon]<=g.time)g.Fire(this);}
             if(reel>0){
                 if(hooked!=null){hook=hooked.p+up;if(hooked.dead>0)reel=0;}
                 var tug=hook-p;

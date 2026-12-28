@@ -1,4 +1,4 @@
-// Pie-Rat Bomb Brigade | Native Unity mesh catalogue and articulated rigs.
+// Archived mesh catalogue | Native Unity and articulated rigs.
 // PRM2 stores mesh buffers only. The rendering path is ordinary MeshFilters
 // sharing immutable meshes and a vertex-colour material across every pilot.
 using System;

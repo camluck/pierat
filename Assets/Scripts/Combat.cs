@@ -42,8 +42,8 @@ namespace Regatta
             if(!physicalContact)fx.Pop("hit",b.p+Vector3.up,b.id);
             b.bleed+=damage;int count=b.hp==0?b.cargo:Min(b.cargo,b.bleed/10);
             b.bleed%=10;
-            if(count>0){Scatter(b,count,Flat(kick).normalized);b.Say("-"+count+"  Spilled!");}
-            if(who!=null)who.Say(b.hp==0?"Sunk "+b.nick+"!":count>0?count+" pies loose!":"Direct hit!",.8f);
+            if(count>0){Scatter(b,count,Flat(kick).normalized);b.Say("-"+count+"  CARGO LOST");}
+            if(who!=null)who.Say(b.hp==0?"DISABLED "+b.nick+"!":count>0?count+" CARGO LOOSE":"DIRECT HIT!",.8f);
             if(b.hp==0){
                 if(who!=null)who.sunk++;
                 fx.Pop("sink",b.p,b.id);b.Down();
@@ -64,6 +64,7 @@ namespace Regatta
             float weight=Clamp01(Max(impulse/((a.rb.mass+b.rb.mass)*.5f),speed*.39f)/21);
             a.Knock(-dir,weight);b.Knock(dir,weight);
             fx.Pop(speed>6?"hit":"land",at,a.bot==null?a.id:b.id);
+            if(ballGame)return;
             if(speed<tune.ramThreshold)return;
             // PhysX has already exchanged momentum. Only damage and cargo
             // loss belong here. A rear-end cannot count as two direct hits.
@@ -98,7 +99,7 @@ namespace Regatta
                     Vector3 predicted=lockOn.p-a.p+lockOn.rb.linearVelocity*Dist(a.p,lockOn.p)/51;
                     aim=Vector3.RotateTowards(bow,predicted.normalized,.235f,0);
                 }
-                var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name="Sharp cheddar";
+                var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name="Ion bolt";
                 go.transform.SetParent(match.transform,false);go.transform.localScale=new Vector3(.56f,.52f,.8f);
                 go.transform.position=top+aim*2.7f;go.transform.rotation=Quaternion.LookRotation(aim);
                 go.GetComponent<Collider>().enabled=false;
@@ -114,7 +115,7 @@ namespace Regatta
                 if(lockOn){a.hook=lockOn.p+Vector3.up;Hurt(lockOn,a,10,-bow*3);}
                 else if(Physics.Raycast(top,bow,out var hit,49,1<<terrain)){a.hook=hit.point;}
                 else if(!race&&Vector3.Dot((goal-a.p).normalized,bow)>.9f&&Dist(goal,a.p)<50)a.hook=goal+Vector3.up*3;
-                else{a.reel=.125f;a.hook=top+bow*6;a.Say("Aim at a boat or island",.78f);}
+                else{a.reel=.125f;a.hook=top+bow*6;a.Say("AIM AT A BOAT OR PLATFORM",.78f);}
                 return;
             }
             fx.Pop(n==0?"punch":n==2?"urchin":n==3?"punch":"rotor",top,a.id);

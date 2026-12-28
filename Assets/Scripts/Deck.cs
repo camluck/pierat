@@ -15,6 +15,7 @@ namespace Regatta
         Canvas canvas;
         Font big,small;
         Texture2D title,cay,tub;
+        CraftPreview preview;
         readonly Dictionary<string,Texture2D> ink=new Dictionary<string,Texture2D>();
         readonly List<Graphic> pool=new List<Graphic>();
         readonly Dictionary<System.Type,Stack<Graphic>> idle=new Dictionary<System.Type,Stack<Graphic>>();
@@ -35,8 +36,8 @@ namespace Regatta
             scale.referenceResolution=new Vector2(1440,810);scale.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
             root=(RectTransform)go.transform;
             small=Resources.Load<Font>("Inter");if(!small)small=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");big=Resources.Load<Font>("Barlow");if(!big)big=small;
-            title=Resources.Load<Texture2D>("Title");cay=Resources.Load<Texture2D>("Cay");tub=Resources.Load<Texture2D>("Tub");
-            foreach(var n in new[]{"0","1","2","3","4","5","rat","fish","flag","pie","boost","heart","crate","aero","vector","angle","radar","facade","veil","current","slice","mark","shade"})ink[n]=Resources.Load<Texture2D>("Ink/"+n);
+            preview=gameObject.AddComponent<CraftPreview>();preview.Initialize();
+            foreach(var n in new[]{"aero","vector","angle","radar","current","shade"})ink[n]=Resources.Load<Texture2D>("Ink/"+n);
             var tex=new Texture2D(48,48,TextureFormat.RGBA32,false);tex.wrapMode=TextureWrapMode.Clamp;
             for(int j=0;j<48;j++)for(int i=0;i<48;i++){
                 float d=new Vector2(Max(0,Abs(i-23.5f)-3),Max(0,Abs(j-23.5f)-3)).magnitude;
@@ -87,7 +88,8 @@ namespace Regatta
             Label(text,x,y,size,tint,true,a);
         }
         void Backdrop(Texture2D t){
-            float s=Max(W/t.width,H/t.height);Picture(t,W/2,H/2,t.width*s,t.height*s);
+            Plate(W/2,H/2,W,H,C(5,14,27),0);
+            for(int i=0;i<8;i++)Plate(W*.63f+i*94,H*.51f,W*.6f,2,C(62,142,179,12),0,-28);
         }
         static Color frost=C(238,249,255),dim=C(164,193,211),acid=C(220,255,64),aqua=C(81,246,219),smoke=C(4,16,32,219),thin=C(201,240,255,50);
         void Stamp(string name,float x,float y,float w,float h,float a=0)=>Picture(ink[name],x,y,w,h,a);
@@ -151,7 +153,7 @@ namespace Regatta
             if(Key(KeyCode.M)){g.muted=!g.muted;g.Save();g.sound.Navigate(2);}
             adjust=Key(KeyCode.LeftArrow)||Key(KeyCode.A)?-1:Key(KeyCode.RightArrow)||Key(KeyCode.D)?1:0;
             if(flick&&!vert)adjust=ha<0?-1:1;
-            if(g.page==Page.Setup&&g.solo&&(choice==2||choice==3)&&lastChoice!=choice)choice=lastChoice==1?4:1;
+            if(g.page==Page.Setup&&g.solo&&(choice==1||choice==2)&&lastChoice!=choice)choice=lastChoice==0?3:0;
             if(g.page==Page.Results&&adjust!=0){choice=(choice+3+adjust)%3;g.sound.Navigate(0);return;}
             if(!accept&&!cancel&&adjust==0){if(choice!=before)g.sound.Navigate(0);return;}
             int d=adjust==0?click&&x<hits[choice].center.x? -1:1:adjust;
@@ -160,19 +162,28 @@ namespace Regatta
             if(g.page==Page.Home&&accept){
                 if(choice==0)g.StartGame();
                 else if(choice==1)g.SetPage(Page.Setup);
-                else if(choice==4)g.sound.radio.Next(1);
-                else{prior=Page.Home;g.SetPage(choice==2?Page.Help:Page.Audio);}
+                else if(choice==2)g.SetPage(Page.Garage);
+                else if(choice==5)g.sound.radio.Next(1);
+                else{prior=Page.Home;g.SetPage(choice==3?Page.Help:Page.Audio);}
             }else if(g.page==Page.Help&&(accept||cancel))g.SetPage(prior);
             else if(g.page==Page.Setup){
-                if(cancel||choice==6&&accept){g.SetPage(Page.Home);return;}
+                if(cancel||choice==5&&accept){g.SetPage(Page.Home);return;}
                 switch(choice){
-                    case 0:g.mode=(g.mode+d+4)%4;break;
-                    case 1:g.stage=1-g.stage;break;
-                    case 2:if(!g.solo)g.crewSize=3-g.crewSize;break;
-                    case 3:if(!g.solo)g.size=2+(g.size-2+7+d)%7;break;
-                    case 4:g.handling=(g.handling+d+3)%3;g.Save();break;
-                    case 5:if(accept)g.StartGame();break;
+                    case 0:g.mode=(g.mode+d+4)%4;if(g.ballGame&&g.size%2!=0)g.size+=g.size<8?1:-1;break;
+                    case 1:if(!g.solo)g.crewSize=3-g.crewSize;break;
+                    case 2:if(!g.solo)g.size=g.ballGame?2+2*((g.size/2-1+4+d)%4):2+(g.size-2+7+d)%7;break;
+                    case 3:g.handling=(g.handling+d+3)%3;g.Save();break;
+                    case 4:if(accept)g.StartGame();break;
                 }
+            }else if(g.page==Page.Garage){
+                if(cancel||choice==4&&accept){g.Save();g.SetPage(Page.Home);return;}
+                switch(choice){
+                    case 0:g.model=(g.model+d+3)%3;break;
+                    case 1:g.paint=(g.paint+d+RaceDirector.finishes.Length)%RaceDirector.finishes.Length;break;
+                    case 2:g.stripe=(g.stripe+d+3)%3;break;
+                    case 3:g.number=(g.number+d+100)%100;break;
+                }
+                g.Save();
             }else if(g.page==Page.Pause){
                 if(cancel||choice==0&&accept)g.SetPage(g.countdown>0?Page.Grid:Page.Run);
                 else if(choice==1){g.handling=(g.handling+d+3)%3;g.Save();}
@@ -186,65 +197,73 @@ namespace Regatta
             }
         }
         string Style=>g.handling==0?"Smooth":g.handling==1?"Sport":"Twitch";
-        string Stage=>g.stage==0?"Sunstroke Cay":"Tub Trouble";
+        string Stage=>g.ballGame?"Mare Arena":"Mare Cargo Circuit";
         string Mode=>RaceDirector.modes[g.mode];
+        void FrameLine(float x,float y,float w){Plate(x+w*.5f,y,w,1,C(131,209,232,70),0);}
         void Home(){
-            float x=W*.055f,y=H*.5f;
-            // Compose the pilot as full bleed key art against a fixed left panel.
-            float iw=Max(W*1.17f,H*1.87f),ih=iw*9/16;
-            Picture(title,W-iw*.5f,y+ih*.032f+Sin(T*.5f)*2,iw,ih);
-            Stamp("facade",W*.5f,y,W,H);
-            float width=Min(W*.303f,500);
-            Stamp("mark",x+width*.53f,y-241,width*1.085f,width*.287f);
-            Left("B O M B   B R I G A D E",x+6,y-163,22,acid);
-            float mid=x+width*.5f;
-            Button("Play "+Mode,mid,y-29,width,76,null,36);
-            Button("Match setup",mid,y+59,width,72,null,32);
-            Button("How to play",mid,y+145,width,72,null,32);
-            Left(Stage,x+7,y+236,23,frost);
-            Left(g.solo?g.rush?"25 pies    /    60 seconds":"All weapons    /    Unlimited boost":g.size+" boats     /     "+g.crewSize+" local     /     "+(g.race?"2 laps":"2 minutes"),x+7,y+271,17,dim);
-            Keycap("M",x+21,H-43,27);Left(g.muted?"Unmute":"Mute",x+47,H-43,16,frost);
-            hits.Add(new Rect(x+145,H-65,156,44));
-            var tint=choice==3?acid:frost;
-            for(int i=0;i<4;i++)Plate(x+162+i*5,H-43,3,i==1?17:i==2?10:i==0?6:13,tint,0);
-            Left("Audio mix",x+188,H-43,16,tint);
-            Mark("angle",x+285,H-43,17,tint);
-            if(g.sound.radio!=null){
-                hits.Add(new Rect(W-365,H-104,335,78));
-                RecordBadge(W-198,H-65,choice==4);
-            }
+            Backdrop(null);
+            float l=W*.055f,y=H*.5f,w=Min(440,W*.34f),mid=l+w*.5f;
+            Left("V E C T O R   /   H Y D R O   L E A G U E",l,44,16,aqua);
+            Left("VECTOR",l,y-284,112,frost,true);
+            Left("HYDRO LEAGUE",l+3,y-204,30,acid,true);
+            FrameLine(l,y-166,w);
+            Button("Play "+Mode,mid,y-94,w,70,null,28);
+            Button("Match setup",mid,y-15,w,66,null,29);
+            Button("Garage",mid,y+62,w,66,null,30);
+            Button("Pilot guide",mid,y+139,w,66,null,28);
+            Button("Audio",mid,y+216,w,58,null,27);
+            float px=W*.72f;
+            Section("HYDROCRAFT / 0"+(g.model+1),W*.48f,y-290);
+            Picture(preview.Art(g),px,y-32,W*.55f,H*.55f);
+            Plate(px,y+203,W*.43f,1,thin,0);
+            Left(Hydrocraft.Names[g.model]+"  /  "+RaceDirector.finishNames[g.paint],W*.50f,y+230,33,frost,true);
+            Left("#"+g.number.ToString("00")+"    /    "+Hydrocraft.Stripes[g.stripe]+"    /    SPEC CLASS",W*.50f,y+266,17,aqua);
+            if(g.sound.radio!=null){hits.Add(new Rect(W-365,H-104,335,78));RecordBadge(W-198,H-65,choice==5);}
+            Left("01 / LOCAL COMPETITION    •    120 HZ PHYSICS",l,H-48,14,dim);
         }
-        string Mission=>g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
-        void SettingBack(Texture2D picture){
-            if(picture!=null)Backdrop(picture);
-            Stamp("veil",W/2,H/2,W,H);
-        }
+        string Mission=>g.ballGame?"Drive the orb through the opposing goal. Two teams, two minutes.":g.rush?"Deliver 25 energy cells in 60 seconds.":g.practice?"Unlimited boost and all power modules. R resets.":"Secure cargo, knock loose rival payloads, and deliver to the active port.";
+        void SettingBack(Texture2D picture){Backdrop(picture);}
         void Setup(){
-            SettingBack(g.stage==0?cay:tub);
+            SettingBack(null);
             float l=W*.055f,x=l+253,y=H/2;
-            Section("LOCAL PLAY",l,y-332);
+            Section("LOCAL COMPETITION",l,y-332);
             Left("MATCH SETUP",l,y-271,68,frost,true);
-            Option("Game mode",Mode,x,y-156,506);
-            Option("Arena",Stage,x,y-82,506);
-            Option("Local pilots",g.solo?"Solo only":g.crewSize==1?"One":"Split screen",x,y-8,506,g.solo);
-            Option("Fleet size",g.solo?"One":g.size+" boats",x,y+66,506,g.solo);
-            Option("Handling",Style,x,y+140,506);
-            Button("Launch",x-101,y+260,305,72,null,33);Button("Back",x+163,y+260,180,72,null,29);
-            Left("Arrows to change     /     Enter to select",l,y+342,16,dim);
-            float r=W-639;
-            Plate(r+276,y+233,578,177,smoke,6);
-            Left(g.stage==0?"01    /    OPEN WATER":"02    /    THE BATH",r+16,y+180,16,aqua);
-            Left(Stage.ToUpperInvariant(),r+14,y+225,48,frost,true);
-            Left(Mission,r+16,y+280,19,frost);
+            Option("Ruleset",Mode,x,y-150,506);
+            Option("Local pilots",g.solo?"Solo only":g.crewSize==1?"One":"Split screen",x,y-76,506,g.solo);
+            Option("Fleet size",g.solo?"One":g.ballGame?(g.size/2)+" v "+(g.size/2):g.size+" boats",x,y-2,506,g.solo);
+            Option("Handling",Style,x,y+72,506);
+            Button("Launch",x-101,y+200,305,72,null,33);Button("Back",x+163,y+200,180,72,null,29);
+            Left("Arrows to change     /     Enter to select",l,y+290,16,dim);
+            float r=W*.53f,rx=W*.73f;
+            Picture(preview.Art(g),rx,y-40,W*.45f,H*.44f);
+            Left(Stage.ToUpperInvariant(),r,y+150,40,frost,true);
+            Left(g.ballGame?"TEAM SPORT / GOALS":"CARGO CONTROL / DELIVERY",r,y+192,16,aqua);
+            var line=g.ballGame?"Strike the orb. Defend your side.": "Bank energy cells at the moving port.";
+            var line2=g.ballGame?"A tied match enters sudden death.":"Impact spills cargo. Anyone can recover it.";
+            Left(line,r,y+232,18,dim);Left(line2,r,y+260,18,dim);
+        }
+        void Garage(){
+            Backdrop(null);float l=W*.055f,x=l+253,y=H*.5f;
+            Section("HYDROCRAFT / GARAGE",l,y-332);
+            Left("YOUR CRAFT",l,y-270,70,frost,true);
+            Option("Hull",Hydrocraft.Names[g.model],x,y-150,506);
+            Option("Paint",RaceDirector.finishNames[g.paint],x,y-76,506);
+            Option("Stripe",Hydrocraft.Stripes[g.stripe],x,y-2,506);
+            Option("Race number",g.number.ToString("00"),x,y+72,506);
+            Button("Done",x-82,y+202,342,72,null,33);
+            Left("All three models share the same handling and collider.",l,y+278,18,dim);
+            Picture(preview.Art(g),W*.73f,y-28,W*.49f,H*.58f);
+            Left(Hydrocraft.Names[g.model],W*.52f,y+222,43,acid,true);
+            Left("SPEC CLASS / COMPETITION READY",W*.52f,y+265,16,aqua);
         }
         void Help(){
             if(prior==Page.Home)Backdrop(cay);
             Plate(W/2,H/2,W,H,C(3,16,31,238),0);
             float x=W/2,y=H/2,l=x-554;
             Section("PILOT GUIDE",l,y-341);
-            Left(g.race?"RACE THROUGH THE GATES":g.practice?"FREE PLAY":"COLLECT. STEAL. DELIVER.",l,y-284,57,frost,true);
-            Left(g.race?"Cross nine gates in order on each lap. Hit the mint rails for a fast route along the outside.":g.practice?Mission:"Carry up to six pies. Cross the gold ring to score. Every 10 damage spills a pie.",l,y-220,21,dim);
-            string[] controls={"ACTION","Throttle / reverse","Turn / air steer","Boost / slide","Jump / dodge","Fire / switch","Rear / target cam"};
+            Left(g.ballGame?"SCORE. DEFEND. WIN.":g.practice?"TRAINING":"COLLECT. CONTEST. DELIVER.",l,y-284,53,frost,true);
+            Left(g.ballGame?"Strike the orb into the rival goal. Teams share points.":g.practice?Mission:"Carry six cells. Bank at the active port. Hard contact drops cargo.",l,y-220,21,dim);
+            string[] controls={"ACTION","Throttle / reverse","Turn / air steer","Boost / slide","Jump / dodge","Powerup / switch","Rear / target cam"};
             string[] one={"PILOT ONE","W   /   S","A   /   D","Shift   /   E","Space twice","F   /   Q","C   /   V"};
             string[] two={"PILOT TWO","Up   /   Down","Left   /   Right","Slash   /   Period","Comma twice","M   /   N","B   /   J"};
             string[] pad={"GAMEPAD","Left stick","Left stick","B   /   LB","Y twice","A   /   RB","X   /   LS"};
@@ -324,7 +343,7 @@ namespace Regatta
             if(!r.IsAdaptive)Bar(x,y+50,596,4,r.Progress,tint,1);
         }
         void AudioPanel(){
-            if(prior==Page.Home)Backdrop(g.stage==0?cay:tub);
+            if(prior==Page.Home)Backdrop(null);
             Plate(W/2,H/2,W,H,C(2,11,23,228),0);
             float x=W/2,y=H/2,l=x-298;
             Section("SOUND",l,y-333);
@@ -343,7 +362,7 @@ namespace Regatta
         }
         void AdjustMix(float x,bool click,int dir,bool accept,bool cancel){
             if(cancel||choice==hits.Count-1&&accept){
-                g.sound.Navigate(-1);g.SetPage(prior);choice=prior==Page.Pause?2:3;return;
+                g.sound.Navigate(-1);g.SetPage(prior);choice=prior==Page.Pause?2:4;return;
             }
             if(choice==3)g.sound.radio.Next(dir);
             if(choice==4)g.sound.radio.CycleMode(dir);
@@ -360,11 +379,11 @@ namespace Regatta
         void Results(){
             float x=W/2,y=H/2,l=x-536;
             Plate(x,y,W,H,C(4,16,30,231),0);
-            string result=g.testDrive?"STANDINGS":g.winner==-2?"TIME'S UP":g.winner<0?"DRAW":g.winner==0&&g.humans==1?"YOU WIN":g.boats[g.winner].nick.ToUpperInvariant()+" WINS";
+            string result=g.ballGame?(g.winner==0?"CYAN WINS":"ORANGE WINS"):g.testDrive?"STANDINGS":g.winner==-2?"TIME'S UP":g.winner<0?"DRAW":g.winner==0&&g.humans==1?"YOU WIN":g.boats[g.winner].nick.ToUpperInvariant()+" WINS";
             Section("MATCH RESULTS",l,y-337);
             Left(result,l,y-275,65,frost,true);
             Right(Stage+"    /    "+Mode+"    /    "+Clock(g.time),x+530,y-259,19,dim);
-            string[] names={"PILOT",g.race?"GATES":"SERVED","HITS","STEALS","SUNK"};
+            string[] names={"PILOT",g.ballGame?"GOALS":"DELIVERED",g.ballGame?"TOUCHES":"HITS","RECOVERED","DISABLED"};
             float[] pos={-410,-128,68,270,465};
             for(int i=0;i<5;i++)Tag(names[i],x+pos[i],y-183,16,aqua);
             foreach(var boat in g.boats){
@@ -373,20 +392,22 @@ namespace Regatta
                 Plate(l+4,r,5,42,boat.color,0);
                 Label(""+(n+1),l+41,r-1,24,dim);
                 Left(boat.nick,l+97,r,20,frost);
-                Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+boat.hits,x+pos[2],r,20,frost);Tag(""+boat.stolen,x+pos[3],r,20,frost);Tag(""+boat.sunk,x+pos[4],r,20,frost);
+                Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+(g.ballGame?g.flux.Touches[boat.id]:boat.hits),x+pos[2],r,20,frost);Tag(""+boat.stolen,x+pos[3],r,20,frost);Tag(""+boat.sunk,x+pos[4],r,20,frost);
             }
             if(g.boats.Length<6){
                 var boat=g.boats[0];
-                Left(g.race?"Completed "+boat.passed+" of 18 gates":g.rush?boat.score+" of 25 served":"Biggest delivery     "+boat.best+" / 6",l,y+178,22,dim);
+                Left(g.ballGame?"CYAN "+g.flux.Score[0]+"   –   "+g.flux.Score[1]+" ORANGE":g.rush?boat.score+" of 25 delivered":"Biggest payload     "+boat.best+" / 6",l,y+178,22,dim);
             }
             Button("Rematch",l+149,y+302,295,66);Button("Setup",l+435,y+302,232,66);Button("Home",l+693,y+302,232,66);
         }
 
         public void Paint(){
+            if(preview)preview.Visible(g.page==Page.Home||g.page==Page.Setup||g.page==Page.Garage);
             if(!root)return;cursor=0;hits.Clear();W=root.rect.width;H=root.rect.height;if(W<=0||H<=0)return;
             S=1;X=Y=0;
             switch(g.page){
                 case Page.Home:Home();break;
+                case Page.Garage:Garage();break;
                 case Page.Help:Help();break;
                 case Page.Setup:Setup();break;
                 case Page.Pause:Pause();break;

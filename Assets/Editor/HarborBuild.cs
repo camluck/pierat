@@ -14,7 +14,7 @@ public static class HarborBuild
 {
     const string Harbor = "Assets/Harbor.unity";
     const string HandlingAsset = "Assets/Handling.asset";
-    const string IconPath = "Assets/Resources/Ink/rat.png";
+    const string IconPath = "Assets/Resources/Ink/vector-emblem.png";
 
     static HarborBuild()
     {
@@ -73,7 +73,7 @@ public static class HarborBuild
             try
             {
                 SceneManager.SetActiveScene(scene);
-                var go = new GameObject("Pie Rat");
+                var go = new GameObject("VECTOR");
                 var director = go.AddComponent<Regatta.RaceDirector>();
                 director.tune = tuning;
                 EditorUtility.SetDirty(director);
@@ -106,7 +106,7 @@ public static class HarborBuild
             scenes[harborIndex].enabled=true;
             EditorBuildSettings.scenes=scenes;
         }
-        if (first) Debug.Log("Pie Rat is ready. Press Play or open Assets/Harbor.unity.");
+        if (first) Debug.Log("VECTOR is ready. Press Play or open Assets/Harbor.unity.");
     }
 
     static void SetDefaultIcon()
@@ -121,13 +121,13 @@ public static class HarborBuild
         PlayerSettings.SetIcons(target, icons, IconKind.Any);
     }
 
-    [MenuItem("Pie Rat/Build Mac %#j")]
-    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/PieRat-Surge-07.app");
+    [MenuItem("Vector/Build Mac %#j")]
+    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/Vector-01.app");
 
-    [MenuItem("Pie Rat/Build Windows")]
-    public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/PieRat.exe");
+    [MenuItem("Vector/Build Windows")]
+    public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/Vector.exe");
 
-    [MenuItem("Pie Rat/Build Web")]
+    [MenuItem("Vector/Build Web")]
     public static void BuildWeb()
     {
         // A static host such as Pages cannot set Content-Encoding for Unity's
@@ -160,7 +160,7 @@ public static class HarborBuild
         };
         BuildReport report = BuildPipeline.BuildPlayer(opts);
         if (report == null || report.summary.result != BuildResult.Succeeded)
-            throw new BuildFailedException("Pie Rat build failed for " + target + ". Check the build log.");
+            throw new BuildFailedException("VECTOR build failed for " + target + ". Check the build log.");
         Debug.Log("Built " + report.summary.outputPath + " (" + report.summary.totalSize + " bytes).");
     }
 }

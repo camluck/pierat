@@ -24,7 +24,7 @@ namespace Regatta
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]
-        static extern void PieRat_UnlockOnKey();
+        static extern void Vector_UnlockOnKey();
 #endif
 
         public void Init(RaceDirector game)
@@ -35,7 +35,7 @@ namespace Regatta
             Apply();
             if(Application.isBatchMode)return;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            PieRat_UnlockOnKey();
+            Vector_UnlockOnKey();
 #endif
             band=gameObject.AddComponent<PilotBand>();
             band.Init();
@@ -134,7 +134,7 @@ namespace Regatta
         void Approach(Skiff b,int i)
         {
             // Two thresholds with hysteresis prevent chatter while circling.
-            if(g.race||b.cargo==0||b.dead>0){lastRing[i]=0;return;}
+            if(g.ballGame||g.race||b.cargo==0||b.dead>0){lastRing[i]=0;return;}
             Vector3 to=Course.Flat(g.goal-b.p);
             float d=to.magnitude;
             int ring=lastRing[i];
@@ -163,7 +163,7 @@ namespace Regatta
             int sec=CeilToInt(g.left),move=CeilToInt(g.move);
             if(!g.race&&!g.practice&&sec<=10&&sec>0&&sec!=finishTimer){
                 Ping(2,0,sec>3?.75f:1f,sec>3?.13f:.22f);
-            }else if(!g.race&&move==6&&movementTimer>6){
+            }else if(!g.ballGame&&!g.race&&move==6&&movementTimer>6){
                 Ping(2,0,2f,.18f);
             }
             finishTimer=sec;movementTimer=move;
