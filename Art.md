@@ -1,3 +1,2 @@
-Sunlit toy regatta. A mischievous blue rat in a hot gold racing skiff carries cherry lattice pies through turquoise surf. Fit every silhouette to third-person chase distance.
-Honey yellow and cream denote cargo and deliveries. Vermilion warns of moving hazards. Navy ink, deep petrol and cool violet ground the shadows. Mint marks rail routes.
-Comic action with tactile surfaces. Strong key and bounce, soft foam rims, broad highlights, chunky beveled type and instant physical reactions. Keep the pilot and the next turn unobstructed.
+# VECTOR art direction
+Competitive hydrocraft, clear ownership and silhouette over clutter. Graphite and pearl clearcoat, cyan/amber signal systems, lime selection/accent, steel grandstands and floodlights. Three cosmetic models share physical dimensions. Cargo cells sit visibly over the stern; the scoring port is a clean amber ring with four marker lights. Cargo arena retains physical platforms and ramps; Orb arena clears all cargo obstacles while preserving the dome and rails. No mascot, pastry or fishing art is shown.
