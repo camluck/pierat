@@ -132,6 +132,7 @@ namespace Regatta
         bool Key(KeyCode k)=>Input.GetKeyDown(k);
         public void Navigate(){
             if(hits.Count<1)return;
+            int before=choice;
             var pos=(Vector2)Input.mousePosition;bool click=Input.GetMouseButtonDown(0);
             float x=pos.x/canvas.scaleFactor,y=H-pos.y/canvas.scaleFactor;
             bool moved=(mouse-pos).sqrMagnitude>1;mouse=pos;
@@ -145,20 +146,21 @@ namespace Regatta
             int lastChoice=choice;
             if(Key(KeyCode.DownArrow)||Key(KeyCode.S)||flick&&vert&&va<0)choice=(choice+1)%hits.Count;
             if(Key(KeyCode.UpArrow)||Key(KeyCode.W)||flick&&vert&&va>0)choice=(choice+hits.Count-1)%hits.Count;
-            bool cancel=Key(KeyCode.Escape)||Key(KeyCode.JoystickButton1);
+            bool cancel=Key(KeyCode.Escape)||Key(KeyCode.JoystickButton1)||(g.page==Page.Pause&&Key(KeyCode.P));
             bool accept=Key(KeyCode.Return)||Key(KeyCode.KeypadEnter)||Key(KeyCode.Space)||Key(KeyCode.JoystickButton0)||(click&&over>=0);
-            if(Key(KeyCode.M)){g.muted=!g.muted;g.Save();}
+            if(Key(KeyCode.M)){g.muted=!g.muted;g.Save();g.sound.Navigate(2);}
             adjust=Key(KeyCode.LeftArrow)||Key(KeyCode.A)?-1:Key(KeyCode.RightArrow)||Key(KeyCode.D)?1:0;
             if(flick&&!vert)adjust=ha<0?-1:1;
             if(g.page==Page.Setup&&g.solo&&(choice==2||choice==3)&&lastChoice!=choice)choice=lastChoice==1?4:1;
-            if(g.page==Page.Results&&adjust!=0){choice=(choice+3+adjust)%3;return;}
-            if(!accept&&!cancel&&adjust==0)return;
-            if(g.fx)g.fx.Pop("click",Vector3.zero);
+            if(g.page==Page.Results&&adjust!=0){choice=(choice+3+adjust)%3;g.sound.Navigate(0);return;}
+            if(!accept&&!cancel&&adjust==0){if(choice!=before)g.sound.Navigate(0);return;}
             int d=adjust==0?click&&x<hits[choice].center.x? -1:1:adjust;
+            if(g.page==Page.Audio){AdjustMix(x,click&&over>=0,d,accept,cancel);return;}
+            g.sound.Navigate(cancel?-1:adjust!=0?2:1);
             if(g.page==Page.Home&&accept){
                 if(choice==0)g.StartGame();
                 else if(choice==1)g.SetPage(Page.Setup);
-                else{prior=Page.Home;g.SetPage(Page.Help);}
+                else{prior=Page.Home;g.SetPage(choice==2?Page.Help:Page.Audio);}
             }else if(g.page==Page.Help&&(accept||cancel))g.SetPage(prior);
             else if(g.page==Page.Setup){
                 if(cancel||choice==6&&accept){g.SetPage(Page.Home);return;}
@@ -173,7 +175,7 @@ namespace Regatta
             }else if(g.page==Page.Pause){
                 if(cancel||choice==0&&accept)g.SetPage(g.countdown>0?Page.Grid:Page.Run);
                 else if(choice==1){g.handling=(g.handling+d+3)%3;g.Save();}
-                else if(choice==2){g.muted=!g.muted;g.Save();}
+                else if(choice==2&&accept){prior=Page.Pause;g.SetPage(Page.Audio);}
                 else if(choice==3&&accept){prior=Page.Pause;g.SetPage(Page.Help);}
                 else if(choice==4&&accept)g.StartGame();
                 else if(choice==5&&accept)g.Home();
@@ -200,7 +202,12 @@ namespace Regatta
             Button("How to play",mid,y+145,width,72,null,32);
             Left(Stage,x+7,y+236,23,frost);
             Left(g.solo?g.rush?"25 pies    /    60 seconds":"All weapons    /    Unlimited boost":g.size+" boats     /     "+g.crewSize+" local     /     "+(g.race?"2 laps":"2 minutes"),x+7,y+271,17,dim);
-            Keycap("M",x+21,H-43,27);Left(g.muted?"Sound off":"Sound on",x+47,H-43,16,frost);
+            Keycap("M",x+21,H-43,27);Left(g.muted?"Unmute":"Mute",x+47,H-43,16,frost);
+            hits.Add(new Rect(x+145,H-65,156,44));
+            var tint=choice==3?acid:frost;
+            for(int i=0;i<4;i++)Plate(x+162+i*5,H-43,3,i==1?17:i==2?10:i==0?6:13,tint,0);
+            Left("Audio mix",x+188,H-43,16,tint);
+            Mark("angle",x+285,H-43,17,tint);
         }
         string Mission=>g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
         void SettingBack(Texture2D picture){
@@ -255,10 +262,50 @@ namespace Regatta
             Section(Stage.ToUpperInvariant()+"    /    "+Mode.ToUpperInvariant(),l,y-332);
             Left("PAUSED",l,y-269,71,frost,true);
             Button("Resume",x,y-153,448,66);
-            Option("Handling",Style,x,y-68,448);Option("Sound",g.muted?"Off":"On",x,y+2,448);
+            Option("Handling",Style,x,y-68,448);
+            Button(g.muted?"Audio mix  /  Muted":"Audio mix",x,y+2,448,61,null,28);
             Button("How to play",x,y+83,448,61,null,28);Button("Restart",x,y+159,448,61,null,28);
             Button("Main menu",x,y+235,448,61,null,28);
             Keycap("ESC",l+25,y+330,49);Left("Resume",l+65,y+330,16,dim);
+        }
+        void VolumeRow(string name,int amount,float y){
+            float x=W*.5f;
+            bool active=choice==hits.Count;
+            hits.Add(new Rect(x-298,y-38,596,76));
+            Plate(x,y,596,76,active?C(29,65,78):C(12,34,54,246),3);
+            if(active)Plate(x-296,y,4,76,acid,0);
+            Left(name,x-273,y,20,active?acid:frost);
+            for(int i=0;i<10;i++)Plate(x-91+27*i,y,23,16,i>=amount?C(48,80,97):active?acid:aqua,1);
+            Right(amount==0?"Off":(amount*10)+"%",x+244,y,19,active?acid:frost);
+            Mark("angle",x-126,y,19,dim,180); Mark("angle",x+272,y,19,dim);
+        }
+        void AudioPanel(){
+            if(prior==Page.Home)Backdrop(g.stage==0?cay:tub);
+            Plate(W/2,H/2,W,H,C(2,11,23,228),0);
+            float x=W/2,y=H/2,l=x-298;
+            Section("SOUND",l,y-278);
+            Left("AUDIO MIX",l,y-210,64,frost,true);
+            Option("Master",g.muted?"Muted":"On",x,y-114,596);
+            VolumeRow("Music",g.sound.music,y-32);
+            VolumeRow("Effects",g.sound.effects,y+58);
+            Left("Select a level or use the left and right arrows",l+2,y+136,17,dim);
+            Button("Back",l+101,y+229,202,62,null,27);
+            Keycap("M",x+168,y+229,27);
+            Left(g.muted?"Unmute":"Mute all",x+197,y+229,17,dim);
+        }
+        void AdjustMix(float x,bool click,int dir,bool accept,bool cancel){
+            if(cancel||choice==3&&accept){
+                g.sound.Navigate(-1);g.SetPage(prior);choice=prior==Page.Pause?2:3;return;
+            }
+            if(choice==0){g.muted=!g.muted;g.Save();}
+            else if(choice==1||choice==2){
+                int old=choice==1?g.sound.music:g.sound.effects;
+                float level=(x-W*.5f+104.5f)/27;
+                int value=click&&level>=0&&level<=10?CeilToInt(level):old+dir;
+                if(accept&&!click&&value>10)value=0;
+                g.sound.Change(choice==1,Clamp(value,0,10));
+            }
+            g.sound.Navigate(2);
         }
         void Results(){
             float x=W/2,y=H/2,l=x-536;
@@ -293,6 +340,7 @@ namespace Regatta
                 case Page.Help:Help();break;
                 case Page.Setup:Setup();break;
                 case Page.Pause:Pause();break;
+                case Page.Audio:AudioPanel();break;
                 case Page.Results:Results();break;
                 default:Hud();break;
             }

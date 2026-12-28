@@ -1,10 +1,20 @@
-# Pie-Rat Bomb Brigade • Unity playtest 03
+# Pie-Rat Bomb Brigade · Playtest 04
+
+**[Play the Unity game in your browser](https://camluck.github.io/pierat-play/)**
 
 ![Pie-Rat Bomb Brigade](Playtest/Title.png)
 
 ## Play in a desktop browser
 
-The WebGL 2 player uses the same Unity scene and 120 Hz boat physics as the native builds. Click the game to enable sound and give it keyboard focus. Press Enter for a brawl and hold W through the opening swirl. P pauses even in fullscreen. Keyboard or gamepad required. Multiplayer is local split-screen.
+The WebGL 2 player uses the same Unity scene and 120 Hz boat physics as the native builds. Click the game or press Enter to activate audio. Press Enter for a brawl and hold W through the opening swirl. P pauses even in fullscreen. Keyboard or gamepad required. Multiplayer is local split-screen.
+
+## Audio mix
+
+Open **Audio mix** from the main menu or pause screen. Set music and effects independently with the arrow keys or by clicking the bars. The game remembers both levels on this device. M mutes everything without changing those levels. In split-screen matches M fires the second pilot’s weapon, so pause first to mute.
+
+- **PilotBand.cs** builds the score at runtime. Both arenas share a 125 BPM pulse with separate bass parts. Listen for the drums and bells as the boat accelerates, fills up, grinds or catches a swirl.
+- **Juice.cs** synthesizes the effects, including a load-sensitive motor, spray, rail rattle and cues for the six weapons. Each pie raises the pitch of the next pickup. Heavy impacts temporarily lower the level of other sounds.
+- **Soundtrack.cs** mixes both local players and cues the last ten seconds. With pies aboard, two short stereo notes signal the fish at 37 m and 19 m. Their placement follows its position relative to the camera. Audio never controls simulation time.
 
 ## First run in Unity
 
@@ -39,7 +49,7 @@ In the standalone player, press Enter to start Bot Brawl. Hold W when the countd
 | Rear view | Hold C | Hold B | X |
 | Target camera | V | J | Left stick click |
 
-Arrows or WASD navigate the menus. Enter selects and Esc goes back or pauses. H hides hints. M toggles sound in menus and one-player matches. In split screen one connected gamepad goes to the second pilot, two pads are assigned in device order. Joystick indices depend on the device and OS.
+Arrows or WASD navigate the menus. Enter selects and Esc goes back or pauses. P toggles pause in a match, including in fullscreen. H hides hints. M toggles sound in menus and one-player matches. In split screen one connected gamepad goes to the second pilot, two pads are assigned in device order. Joystick indices depend on the device and OS.
 
 ## Handling lab
 
@@ -69,4 +79,10 @@ In the native player, press F8 at the title screen to start a hands-off diagnost
 
 The WebGL and Apple silicon players use Unity 6000.6.7f1. The custom water, sky and toon shaders use Unity's Built-in Render Pipeline. Keep the supplied editor version for this branch. Mac builds are ad hoc signed for local testing.
 
-See **Playtest/Guide.md** for the camera match, wall handling, visual changes and native test controls.
+## Web deployment
+
+This private repository contains the editable game and a snapshot of the browser player in **docs**. The public [player repository](https://github.com/camluck/pierat-play) contains only that snapshot. GitHub Pages serves its main branch from the root. To preview the snapshot locally, run `python3 -m http.server 8000 --directory docs` from this project and open http://localhost:8000.
+
+To update the player, build Web in Unity with **Pie Rat → Build Web**. Copy the contents of Builds/Web to docs and the player checkout. Keep .nojekyll and remove superseded hashed files in Build when replacing the player. Confirm the two folders match before pushing to their respective main branches. Never copy the entire Unity project into the public repository.
+
+See **Playtest/Guide.md** for the camera match, wall handling and native test controls. The archived captures and telemetry in Playtest are from the 03 native handling pass.

@@ -41,6 +41,10 @@ namespace Regatta
         sealed class Hull
         {
             public Transform model;
+            public Skiff skiff;
+            public bool armed, boostQueued;
+            public int weapon, currents, lost;
+            public float crateUntil;
             public bool boost, drift, air, alive, grinding;
             public float speed, rate, sparkRate;
             public int end, count;
@@ -86,6 +90,7 @@ namespace Regatta
             b.count = b.end = 0;
             b.rate = b.speed = b.sparkRate = 0;
             b.alive = b.boost = b.drift = b.air = b.grinding = false;
+            AttachSound(index,b);
         }
 
         public void Drive(int index, float speed, bool boost, bool drift, bool air, bool alive, bool grinding=false)
@@ -99,6 +104,7 @@ namespace Regatta
             b.alive = alive;
             b.grinding = grinding && alive;
             if (!b.grinding) b.sparkRate=0;
+            ReadSound(index,b);
         }
 
         public void Mix(bool paused, bool muted)
@@ -474,46 +480,53 @@ namespace Regatta
             }
         }
 
-        // A small native voice pool keeps impacts in world space. Feedback for
-        // the driver and menu stays local even during a split-screen match.
+        // Local cues also drive the score dynamics. Rival
+        // sounds are mixed independently and cannot trigger these accents.
+        public event Action<string,int,float> LocalCue;
         static readonly string[] Cues = {
             "click","count","go","pie","bank","hit","sink","punch","urchin","cheese","crate",
-            "boost","jump","dodge","land","rail","slam","move","win","lose","hook","rotor","danger"
+            "boost","jump","dodge","land","rail","slam","move","win","lose","hook","rotor","danger",
+            "swirl","gate","full","charge","slipstream","claws","swap","spill"
         };
         struct Voice
         {
             public AudioSource source;
-            public float gain;
-            public bool ui;
+            public float gain, until;
+            public bool ui, world;
         }
-        const int VoiceCount=18, LoopCount=5;
+        const int VoiceCount=13, LoopCount=7, Harbor=LoopCount*2;
+        static readonly float[] PiePitch={1f,1f,1.122462f,1.259921f,1.498307f,1.681793f};
         readonly Voice[] voices = new Voice[VoiceCount];
-        readonly AudioClip[] clips = new AudioClip[Cues.Length+LoopCount];
-        readonly AudioSource[] loops = new AudioSource[LoopCount];
+        readonly AudioClip[] clips = new AudioClip[Cues.Length+LoopCount+1];
+        readonly AudioSource[] loops = new AudioSource[Harbor+1];
         readonly float[] repeat = new float[Cues.Length*(Boats+1)];
+        int pilots;
         bool audioReady;
-        float mixLevel,duck;
-
+        float mixLevel, duck, headroom=1;
+        uint soundSeed=755223;
+        float ScatterPitch()
+        {
+            // Muting sound must not affect the random choices used by the spray.
+            soundSeed=unchecked(soundSeed*1664525u+1013904223u);
+            return ((soundSeed>>16)/32768f-1);
+        }
         AudioSource Source(string title)
         {
             GameObject g=new GameObject(title);
             g.transform.SetParent(root,false);
             AudioSource s=g.AddComponent<AudioSource>();
             s.playOnAwake=false;
-            s.spatialBlend=0;
             s.volume=0;
             s.dopplerLevel=0;
             s.rolloffMode=AudioRolloffMode.Linear;
-            s.minDistance=12;
-            s.maxDistance=46;
-            s.spread=24;
+            s.minDistance=18;
+            s.maxDistance=62;
+            s.spread=20;
             return s;
         }
 
         void PrepareAudio()
         {
-            // Dedicated servers and graphics-only build verification must not
-            // require an output device. Gameplay and meshes never rely on sound.
             if (Application.isBatchMode) return;
             try
             {
@@ -522,122 +535,227 @@ namespace Regatta
 #endif
                 var synth=new Synth();
                 for (int i=0;i<Cues.Length;i++) clips[i]=synth.Cue(Cues[i]);
-                for (int i=0;i<LoopCount;i++) clips[Cues.Length+i]=synth.Loop(i);
+                for (int i=0;i<=LoopCount;i++) clips[Cues.Length+i]=synth.Loop(i);
                 for (int i=0;i<clips.Length;i++) if (!clips[i]) return;
-                for (int i=0;i<VoiceCount;i++) voices[i].source = Source("World cue " + i);
-                for (int i=0;i<LoopCount;i++)
-                {
-                    AudioClip c=clips[Cues.Length+i];
-                    AudioSource s=loops[i]=Source(c.name);
-                    s.clip=c; s.loop=true; s.priority=80;
-                    if (s.isActiveAndEnabled) s.Play();
-                }
+                for (int i=0;i<VoiceCount;i++) voices[i].source = Source("Transient " + i);
+                var surf=loops[Harbor]=Source("Harbor");
+                surf.clip=clips[Cues.Length+LoopCount];surf.loop=true;surf.priority=140;
+                if (surf.isActiveAndEnabled) surf.Play();
                 audioReady=true;
             }
-            catch (Exception)
+            catch (Exception error)
             {
-                // Device initialization can fail if the output route goes away.
-                // No source gets a nonzero volume until the whole pool is valid.
+                Debug.LogWarning("Could not initialize skiff sounds. "+error.Message);
                 audioReady=false;
             }
         }
 
-        void Play(string cue, Vector3 where, int owner)
+        void AttachSound(int id, Hull b)
+        {
+            b.skiff=b.model.GetComponent<Skiff>();
+            if (!audioReady || !b.skiff || b.skiff.bot!=null || id>1) return;
+            pilots=Mathf.Max(pilots,id+1);
+            for (int i=0;i<LoopCount;i++)
+            {
+                int slot=id*LoopCount+i;
+                if (loops[slot]) continue;
+                AudioClip c=clips[Cues.Length+i];
+                AudioSource s=loops[slot]=Source(c.name+" P"+(id+1));
+                s.clip=c; s.loop=true; s.priority=90+i;
+                // Avoid phase reinforcement from two identical idle motors.
+                s.pitch=id==0?1:1.038f;
+                if (s.isActiveAndEnabled) s.Play();
+            }
+        }
+
+        void ReadSound(int id,Hull b)
+        {
+            Skiff k=b.skiff;
+            if (!audioReady || !k) return;
+            // Surf can trigger its burst mid-boost, just before the physics
+            // step increments the counter. Resolve it at the end of the step.
+            if (k.currents>b.currents) Play("swirl",k.p,id);
+            else if (b.boostQueued) Play("boost",k.p,id,true);
+            b.boostQueued=false;
+            b.currents=k.currents;
+            if (id>=pilots) return;
+            bool armed=b.drift && k.charge>.42f;
+            if (armed && !b.armed) Play("charge",k.p,id);
+            b.armed=armed;
+            if (k.lost>b.lost && b.alive) Play("spill",k.p,id);
+            b.lost=k.lost;
+            if (k.weapon!=b.weapon && b.alive && Time.unscaledTime>b.crateUntil)
+                Play("swap",k.p,id);
+            b.weapon=k.weapon;
+        }
+
+        void Play(string cue, Vector3 where, int owner,bool resolved=false)
         {
             if (!audioReady || muted) return;
-            int id=Array.IndexOf(Cues,cue);
-            if (id<0) return;
             bool ui=cue=="click" || cue=="count" || cue=="go" || cue=="win" || cue=="lose";
             if (paused && !ui) return;
-            bool world=!ui && owner!=0 && cue!="move";
-            float distance=0;
-            if (world && hulls[0].model)
+            Hull hull=(uint)owner<Boats ? hulls[owner] : null;
+            Skiff boat=hull?.skiff;
+            float strength=1;
+            if (boat)
             {
-                distance=(where-hulls[0].model.position).magnitude;
-                if (distance>44) return;
+                if (cue=="boost" && !resolved)
+                {
+                    if (boat.slide && boat.charge>.42f && !boat.cmd.slide) cue="slipstream";
+                    else {hull.boostQueued=true;return;}
+                }
+                if (cue=="punch" && boat.weapon==3) cue="claws";
+                if (cue=="bank" && boat.passed>0) cue="gate";
+                if (cue=="crate") hull.crateUntil=Time.unscaledTime+.12f;
+                if (cue=="pie" && boat.cargo==6) cue="full";
+                if (cue=="land"||cue=="hit")
+                    strength=.35f+.65f*Mathf.Clamp01(Mathf.Max(boat.impact,boat.jolt));
             }
+            int id=Array.IndexOf(Cues,cue);
+            if (id<0) return;
+            bool world=!ui && cue!="move" && (owner<0 || owner>=pilots);
+            float distance=0;
+            if (world)
+            {
+                distance=48;
+                for(int i=0;i<pilots;i++)
+                    if(hulls[i].model) distance=Mathf.Min(distance,Vector3.Distance(where,hulls[i].model.position));
+                if (distance>=48) return;
+            }
+            float now=Time.unscaledTime;
             int ri=id*(Boats+1)+Mathf.Clamp(owner+1,0,Boats);
-            if (repeat[ri] > Time.unscaledTime) return;
-            repeat[ri]=Time.unscaledTime + (cue=="pie" ? .025f:cue=="slam" ? .18f:.065f);
-            // Keep four sources in reserve for the player, UI and finish cues.
+            if (repeat[ri]>now) return;
+            repeat[ri]=now+(cue=="pie" ? .035f : cue=="slam"||cue=="boost"||cue=="swirl" ? .18f : .077f);
+            float pitch=ui ? 1f : 1+.035f*ScatterPitch();
+            float gain=.31f;
+            switch(cue)
+            {
+                case "pie":
+                    // A brighter, tighter pop as the stack fills.
+                    pitch=PiePitch[boat?Mathf.Clamp(boat.cargo,1,5):1];gain=.245f;break;
+                case "bank": case "gate": pitch=1; gain=.40f; break;
+                case "full": pitch=1; gain=.30f; break;
+                case "click": case "swap": gain=.17f; break;
+                case "charge": case "spill": gain=.21f; break;
+                case "cheese": gain=.215f; pitch+=.067f*ScatterPitch(); break;
+                case "win": case "go": gain=.42f; break;
+                case "count": case "rail": case "jump": gain=.26f; break;
+                case "swirl": case "sink": case "boost": gain=.36f; break;
+                case "land": case "hit":
+                    gain=.39f*strength;
+                    pitch+=.28f*(.66f-strength)+.045f*ScatterPitch(); break;
+            }
+            if (world)
+            {
+                gain*=Mathf.Lerp(.53f,.055f,distance/48);
+                // Keep other players' pickup sounds out of the pilot's feedback.
+                if (cue=="pie"||cue=="full"||cue=="bank"||cue=="gate"||cue=="crate") gain*=.33f;
+            }
+            else if (!ui && pilots>1) gain*=.84f;
+
+            // Keep four sources for local actions. A small projected peak
+            // budget protects the mix during eight-way collisions.
             int voice=-1;
             float lowest=float.MaxValue;
-            for (int i=world?4:0;i<VoiceCount;i++)
+            float energy=0;
+            for (int i=0;i<VoiceCount;i++)
             {
-                AudioSource src=voices[i].source;
-                if (!src.isPlaying) { voice=i; break; }
-                float priority=voices[i].gain+(voices[i].ui?1:0);
-                if (priority<lowest) { lowest=priority; voice=i; }
+                ref Voice v=ref voices[i];
+                bool busy=v.until>now;
+                if (busy) energy+=v.gain*v.gain;
+                if (world && i<4) continue;
+                if (!busy) { if (lowest>0){voice=i;lowest=0;} continue; }
+                float rank=v.gain+(v.ui?1:v.world?0:.32f);
+                if (rank<lowest) { lowest=rank; voice=i; }
             }
-            if (voice<0 || (world && lowest<1f && lowest>.17f)) return;
-            AudioSource source=voices[voice].source;
+            if (voice<0 || (world && (lowest>=gain || energy>.39f))) return;
+            var source=voices[voice].source;
             if (!source.isActiveAndEnabled) return;
             source.Stop();
             source.transform.position=where;
-            source.spatialBlend=world?1f:0;
-            source.priority=world?140:ui?32:60;
-            source.pitch=ui?1:Range(.946f,1.054f);
-            float gain=world ? Mathf.Lerp(.21f,.055f,distance/44) : .41f;
-            if (cue=="click" || cue=="cheese") gain*=.66f;
-            if (cue=="pie" || cue=="jump" || cue=="rail") gain*=.78f;
-            if (cue=="bank" || cue=="win" || cue=="hit")
-            {
-                gain*=1.17f;
-                if (!world) duck=.34f;
-            }
-            voices[voice].ui=ui;
-            voices[voice].gain=gain;
-            source.volume=sfx*gain;
+            // Split screen has only one physical listener. Mix by distance to
+            // the nearer pilot instead of losing sounds near the other skiff.
+            source.spatialBlend=world && pilots==1 ? .7f:0;
+            source.priority=world?145:ui?32:58;
+            if (!world && !ui && pilots>1 && cue!="pie" && cue!="full" && cue!="bank" && cue!="gate") pitch*=owner==1?.952f:1.026f;
+            source.pitch=pitch;
             source.clip=clips[id];
+            voices[voice].ui=ui;
+            voices[voice].world=world;
+            voices[voice].gain=gain;
+            voices[voice].until=now+clips[id].length/pitch;
+            if (!world && (cue=="hit"||cue=="bank"||cue=="win"||cue=="sink"||cue=="swirl"))
+                duck=Mathf.Max(duck,.38f*strength);
+            headroom=Mathf.Min(headroom,.57f/Mathf.Sqrt(energy+gain*gain));
+            source.volume=sfx*gain*headroom*Soundtrack.EffectsGain;
             source.Play();
+            if (!world) LocalCue?.Invoke(cue,Mathf.Max(0,owner),strength);
         }
 
         void UpdateAudio(float dt)
         {
-            float fade = 1-Mathf.Exp(-dt*30);
-            mixLevel = Mathf.Lerp(mixLevel,paused||muted?0f:1f,fade);
+            float master=muted?0:Soundtrack.EffectsGain;
+            mixLevel=Mathf.Lerp(mixLevel,paused||muted?0f:1f,1-Mathf.Exp(-dt*23));
+            headroom=Mathf.Lerp(headroom,1,1-Mathf.Exp(-dt*3.8f));
             duck=Mathf.Max(0,duck-dt);
-            float live=mixLevel*(1-.43f*Mathf.Clamp01(duck*5));
-            for (int i=0;i<VoiceCount;i++)
+            float live=mixLevel*(1-.43f*Mathf.Clamp01(duck*4));
+            float now=Time.unscaledTime;
+            for(int i=0;i<VoiceCount;i++)
             {
                 ref Voice v=ref voices[i];
-                if (v.source.isPlaying)
-                    v.source.volume=muted?0:sfx*v.gain*(v.ui?1:mixLevel);
+                if(v.until<=now) continue;
+                v.source.volume=master*sfx*headroom*v.gain*(v.ui?1:mixLevel)*(v.world?1-duck:1);
             }
-            Hull b=hulls[0];
-            bool driving=b.alive && b.model && b.model.gameObject.activeInHierarchy;
-            float power=driving?Mathf.Clamp01(b.speed/36f):0;
-            float water=b.air?0:power;
-            float rpm=.73f+.78f*Mathf.Sqrt(power)+(b.boost ? .17f:0)+(b.air ? .12f:0);
-            float volume = driving ? engine*live : 0;
-            SetLoop(0,.135f*ambience*live,1,dt);
-            SetLoop(1,(.041f+.078f*power)*volume*(b.air ? .68f:1),rpm,dt);
-            SetLoop(2,.215f*water*volume,.74f+.53f*power,dt);
-            // The existing rail cue marks entry. Drift and grind are exclusive,
-            // so the skid voice can supply a quiet, higher scrape until release.
-            if (b.grinding) SetLoop(3,.105f*volume*power,1.32f+.46f*power,dt);
-            else SetLoop(3,b.drift ? .185f*volume*Mathf.Sqrt(water):0,.92f+.33f*power,dt);
-            SetLoop(4,b.boost ? .226f*volume:0,.78f+.59f*power,dt);
+            SetLoop(Harbor,.107f*ambience*live,1,dt);
+            for(int i=0;i<pilots;i++) Motion(i,live,dt);
+        }
+
+        void Motion(int id,float live,float dt)
+        {
+            Hull b=hulls[id];
+            Skiff k=b.skiff;
+            if (!k) return;
+            int first=id*LoopCount;
+            float speed=Mathf.Clamp01(b.speed/42f);
+            float plane=Mathf.Sqrt(speed);
+            float throttle=Mathf.Abs(k.cmd.gas);
+            float pressure=b.boost ? 1 : throttle;
+            float slip=Mathf.Clamp01(Mathf.Abs(Vector3.Dot(k.incoming,Vector3.Cross(Vector3.up,k.f)))/17f);
+            float wet=b.air||b.grinding?0:1;
+            float volume=(b.alive?engine*live:0)*(pilots==2?.68f:1);
+            // The prop free-revs clear of the water. The heavier exhaust
+            // responds to throttle first, then speed, and falls away on lift.
+            float rpm=.68f+.64f*plane+.21f*pressure+(b.air?.19f:0)+(b.boost?.12f:0);
+            rpm*=id==1?1.038f:1;
+            if (b.grinding) rpm=.87f+.17f*speed;
+            float growl=.064f+.035f*plane+.082f*pressure;
+            SetLoop(first,volume*growl*(b.grinding?.23f:b.air?.66f:1),rpm,dt);
+            SetLoop(first+1,volume*wet*(.04f+.124f*pressure)*plane,rpm*1.02f,dt);
+            SetLoop(first+2,ambience*volume*wet*speed*(.23f+.135f*slip),.79f+.45f*speed,dt);
+            SetLoop(first+3,volume*wet*plane*(b.drift?.153f:.042f)*(.34f+slip),.82f+.42f*slip+.27f*k.charge,dt);
+            SetLoop(first+4,volume*(b.boost?.215f:0),.7f+.56f*speed+(k.currentTime>0?.12f:0),dt);
+            SetLoop(first+5,volume*(b.grinding?.24f:0),.52f+.64f*speed,dt);
+            SetLoop(first+6,ambience*volume*speed*speed*(b.air?.245f:.088f),.76f+.39f*speed,dt);
         }
 
         void SetLoop(int n,float volume,float pitch,float dt)
         {
             AudioSource s=loops[n];
-            float smooth=1-Mathf.Exp(-dt*(n==1?11:17));
-            s.volume=muted?0:Mathf.Lerp(s.volume,volume,smooth);
-            s.pitch=Mathf.Lerp(s.pitch,pitch,smooth);
+            float smooth=1-Mathf.Exp(-dt*(n%LoopCount==0?11:19));
+            s.volume=muted?0:Mathf.Lerp(s.volume,volume*Soundtrack.EffectsGain,smooth);
+            if (Mathf.Abs(s.pitch-pitch)>.001f) s.pitch=Mathf.Lerp(s.pitch,pitch,smooth);
         }
 
         void OnEnable()
         {
             if (audioReady)
-                for (int i=0;i<LoopCount;i++)
+                for (int i=0;i<loops.Length;i++)
                     if (loops[i] && !loops[i].isPlaying && loops[i].isActiveAndEnabled) loops[i].Play();
         }
         void OnDisable()
         {
             if (!audioReady) return;
-            for (int i=0;i<LoopCount;i++) if (loops[i]) loops[i].Stop();
+            for (int i=0;i<loops.Length;i++) if (loops[i]) loops[i].Stop();
             for (int i=0;i<voices.Length;i++) if (voices[i].source) voices[i].source.Stop();
         }
         void OnDestroy()
@@ -646,10 +764,11 @@ namespace Regatta
             if (wash!=null && wash.mesh) Destroy(wash.mesh);
             if (root) Destroy(root.gameObject);
             for (int i=0;i<clips.Length;i++) if (clips[i]) Destroy(clips[i]);
+            LocalCue=null;
         }
 
-        // Bake short mono PCM clips once. No synthesis in Update, no audio-thread
-        // callbacks and no audio assets to load. Each cue is a layered transient.
+        // Bake PCM clips once per round. No synthesis in Update or audio thread
+        // callbacks. Each cue is a layered transient.
         sealed class Synth
         {
             const int Hz=24000;
@@ -684,7 +803,7 @@ namespace Regatta
                 frames=Math.Max(frames,at+n);
                 float step=from/Hz, change=Mathf.Pow(to/from,1.52f/n);
                 float phase=0,low=0,slow=0;
-                float inv=1f/n, rise=1f/(Hz*Mathf.Max(.005f,attack));
+                float inv=1f/n, rise=1f/(Hz*Mathf.Max(.0008f,attack));
                 for (int i=0;i<n;i++)
                 {
                     float t=i*inv;
@@ -720,130 +839,276 @@ namespace Regatta
                     Tone(f,f*1.66f,.107f+Noise()*.032f,.28f+Noise()*.057f,delay+(i+.2f+.19f*Noise())*span/count);
                 }
             }
+            // Stiff resonances and the softer decaying body have different
+            // envelopes. Tiny offsets keep the crack in front of the bass.
+            void Knock(float hz,float level,float at=0)
+            {
+                Hiss(4390,710,.045f,.69f*level,at,.0012f);
+                Tone(hz*1.14f,hz,.069f,.79f*level,at+.001f,.0018f);
+                Tone(hz*2.68f,hz*2.39f,.042f,.34f*level,at+.003f,.001f);
+            }
+            void Chime(float hz,float level,float at=0,float length=.3f)
+            {
+                Tone(hz,hz*.999f,length,level,at,.0025f);
+                Tone(hz*2.021f,hz*2.002f,length*.42f,.21f*level,at,.0017f);
+                Tone(hz*2.84f,hz*2.79f,length*.22f,.11f*level,at,.0012f);
+            }
+            void Clack(float at,float level)
+            {
+                Knock(325,level,at);
+                Hiss(4400,1360,.095f,.92f*level,at+.006f,.002f);
+                Tone(1830,1430,.124f,.17f*level,at+.009f,.001f);
+                Tone(2540,2170,.059f,.11f*level,at+.01f,.0012f);
+            }
             public AudioClip Cue(string name)
             {
                 Array.Clear(pcm,0,pcm.Length); frames=0;
                 switch (name)
                 {
                     case "click":
-                        Tone(625,235,.068f,.67f); Hiss(4200,2150,.042f,.72f); break;
+                        Knock(510,.8f); break;
                     case "count":
-                        Tone(591,490,.205f,.77f); Hiss(1540,500,.086f,.69f); break;
+                        Knock(280,.61f); Chime(392,.83f,.005f,.156f);
+                        Hiss(3100,1340,.073f,.47f); break;
                     case "go":
-                        Tone(254,427,.53f,.86f,0,.023f); Tone(513,860,.42f,.39f,0,.02f);
-                        Hiss(575,2700,.45f,.77f,0,.054f); break;
+                        // A short two-reed harbor horn with a breathy attack.
+                        Tone(178,196,.58f,.87f,0,.024f);
+                        Tone(283,294,.5f,.53f,.006f,.019f);
+                        Tone(370,392,.45f,.39f,0,.02f);
+                        Hiss(870,2760,.31f,.71f,0,.061f); Thump(.46f); break;
                     case "pie":
-                        Tone(535,1370,.158f,.73f); Tone(1850,2130,.18f,.24f,.016f);
-                        Hiss(2700,1110,.086f,.58f); break;
+                        Tone(306,618,.071f,.46f,0,.0022f);
+                        Chime(784,.70f,.013f,.198f);
+                        Hiss(2690,910,.066f,.49f); break;
+                    case "full":
+                        Knock(379,.65f);
+                        Chime(1568,.57f,.008f,.39f);
+                        Chime(784,.36f,.013f,.3f);
+                        Hiss(3850,1290,.285f,.49f,.017f,.028f);
+                        Glug(2,.054f,530,.094f); break;
                     case "bank":
-                        Hiss(1300,240,.195f,1.12f); Tone(325,74,.228f,.89f);
-                        Tone(617,1680,.27f,.61f,.096f); Tone(2290,2580,.43f,.19f,.135f);
-                        Glug(4,.16f,663,.21f); break;
+                        // Fish swallowing the cargo, followed by the bell.
+                        Tone(386,88,.146f,.7f,0,.002f);
+                        Hiss(1420,210,.169f,1.14f); Thump(.69f,.018f);
+                        Glug(4,.048f,358,.164f);
+                        Chime(587.33f,.52f,.103f,.42f); Chime(1174.66f,.2f,.118f,.56f);
+                        Hiss(3910,1240,.61f,.46f,.097f,.042f); break;
+                    case "gate":
+                        Hiss(680,3420,.26f,.81f,0,.025f);
+                        Knock(360,.45f); Chime(987.77f,.59f,.022f,.29f);
+                        Chime(493.88f,.32f,.022f,.43f); break;
                     case "hit":
-                        Thump(1.23f); Hiss(2940,390,.19f,1.39f); Tone(495,149,.15f,.54f,.012f); break;
+                        // Rail of a hollow hull snapping against another.
+                        Knock(223,1.11f); Thump(.91f,.007f);
+                        Hiss(3240,370,.172f,1.13f,0,.0012f);
+                        Hiss(475,212,.28f,1.33f,.014f);
+                        Knock(361,.55f,.028f); Knock(523,.28f,.079f);
+                        Tone(151,93,.23f,.48f,.036f); break;
+                    case "spill":
+                        for (int i=0;i<4;i++) Knock(625-i*108,.8f-.11f*i,i*.042f);
+                        Hiss(4140,750,.22f,.44f,.049f); Glug(3,.12f,453,.24f); break;
                     case "sink":
-                        Tone(298,50,.73f,.75f,0,.028f); Hiss(1860,179,.92f,1.24f,.046f,.113f);
-                        Glug(8,.12f,345,.56f); break;
+                        Thump(.87f); Clack(.018f,.55f);
+                        Tone(258,52,.7f,.54f,.067f,.036f);
+                        Hiss(2380,218,.85f,1.24f,.044f,.061f);
+                        Hiss(610,109,1.06f,1.8f,.07f,.14f);
+                        Glug(13,.11f,274,.73f); break;
                     case "punch":
-                        Hiss(760,2430,.119f,1.1f,0,.03f); Thump(.94f,.045f);
-                        Tone(360,92,.174f,.65f,.042f); Hiss(3400,790,.117f,1.22f,.04f); break;
+                        Knock(272,.52f); Hiss(760,2960,.124f,1.11f,0,.041f);
+                        Thump(.88f,.054f); Tone(413,92,.148f,.66f,.043f);
+                        Hiss(3460,790,.116f,1.26f,.053f,.002f); break;
+                    case "claws":
+                        Hiss(1640,3120,.164f,.84f,0,.041f);
+                        Clack(.028f,.76f); Clack(.133f,.97f);
+                        Tone(713,341,.136f,.29f,.133f,.002f);
+                        Thump(.61f,.144f); break;
                     case "urchin":
-                        Hiss(633,4190,.32f,.98f,0,.051f);
-                        for (int i=0;i<4;i++) Tone(873+Noise()*260,205,.1f,.42f,i*.037f); break;
-                    case "cheese":
-                        Tone(546,129,.114f,.76f); Hiss(1340,341,.131f,.89f); break;
-                    case "crate":
-                        Thump(.82f);
-                        for (int i=0;i<4;i++)
+                        Hiss(680,4130,.33f,.91f,0,.046f);
+                        for (int i=0;i<6;i++)
                         {
-                            float time=i*(.033f+.007f*Noise());
-                            Hiss(2740+940*Noise(),475,.132f,.93f,time);
-                            Tone(377+143*Noise(),119,.116f,.39f,time);
+                            float at=i*.033f;
+                            Tone(890+Noise()*264,213,.092f,.43f,at,.002f);
+                            Hiss(3810,2540,.053f,.59f,at+.008f,.0018f);
                         }
-                        break;
+                        Glug(4,.158f,270,.27f); break;
+                    case "cheese":
+                        // Short pneumatic splat with a mechanical return.
+                        Tone(600,116,.099f,.82f,0,.002f);
+                        Hiss(3280,670,.089f,.93f,0,.001f);
+                        Tone(147,67,.119f,.59f,.005f);
+                        Knock(370,.32f,.081f); break;
+                    case "crate":
+                        Thump(.69f); Clack(.007f,.88f);
+                        Knock(416,.85f,.052f); Knock(237,.65f,.09f);
+                        Hiss(2720,487,.218f,.78f,.06f);
+                        Tone(402,714,.151f,.31f,.085f); break;
+                    case "swap":
+                        Clack(0,.59f); Knock(498,.83f,.047f); break;
                     case "boost":
-                        Thump(.72f); Hiss(390,2300,.56f,1.39f,0,.087f);
-                        Tone(97,280,.41f,.42f,0,.062f); break;
+                        Thump(.74f); Hiss(544,2980,.49f,1.19f,0,.043f);
+                        Hiss(374,121,.31f,1.37f,0,.012f);
+                        Tone(112,274,.326f,.29f,0,.037f); break;
+                    case "swirl":
+                        // Water cavitation before the second, wider jet bloom.
+                        Tone(271,73,.17f,.65f,0,.002f);
+                        Glug(7,.004f,324,.147f);
+                        Hiss(542,3730,.46f,1.04f,0,.077f);
+                        Thump(.9f,.054f); Hiss(431,240,.63f,1.56f,.071f,.06f);
+                        Tone(158,496,.53f,.25f,.042f,.076f);
+                        Hiss(3110,539,.612f,.77f,.124f,.073f); break;
+                    case "charge":
+                        Hiss(1420,3800,.159f,.58f,0,.041f); Chime(880,.39f,.013f,.205f); break;
+                    case "slipstream":
+                        Hiss(2940,518,.279f,1.14f,0,.034f);
+                        Hiss(605,2080,.25f,.77f,.033f,.026f);
+                        Tone(87,236,.244f,.42f,.011f,.025f); Thump(.7f,.031f); break;
                     case "jump":
-                        Tone(183,643,.26f,.48f,0,.01f); Hiss(1970,443,.31f,1.17f,0,.015f); break;
+                        Hiss(2030,443,.294f,1.11f,0,.008f);
+                        Tone(182,618,.22f,.32f,0,.009f);
+                        Glug(3,.023f,364,.106f); Thump(.76f); break;
                     case "dodge":
-                        Hiss(2570,307,.264f,1.52f,0,.04f); Tone(342,114,.17f,.52f,.04f); break;
+                        Hiss(2440,297,.262f,1.36f,0,.036f);
+                        Hiss(377,2890,.176f,.81f,.091f,.052f);
+                        Tone(358,92,.182f,.54f,.032f); break;
                     case "land":
-                        Thump(.77f); Hiss(590,2330,.36f,1.6f,0,.018f); Hiss(2820,511,.49f,.76f,.09f,.037f);
-                        Glug(3,.066f,414,.147f); break;
+                        Thump(.85f); Hiss(580,2570,.34f,1.27f,0,.013f);
+                        Hiss(2820,535,.53f,.72f,.07f,.032f);
+                        Glug(5,.063f,389,.162f); break;
                     case "rail":
-                        Hiss(880,3680,.43f,.94f,0,.033f); Tone(590,1490,.3f,.23f,0,.028f);
-                        for (int i=0;i<4;i++) Hiss(3280,997,.064f,.83f,.063f*i); break;
+                        Clack(0,.74f); Thump(.51f,.009f);
+                        Hiss(890,3630,.38f,.98f,0,.028f);
+                        Tone(611,874,.30f,.23f,.016f,.003f);
+                        Tone(1675,1544,.204f,.12f,.014f,.002f); break;
                     case "slam":
-                        Tone(151,43,.48f,1.37f); Hiss(716,140,.52f,1.76f);
-                        Hiss(1690,3420,.49f,1.4f,.014f,.069f); Glug(4,.13f,300,.32f); break;
+                        Tone(151,43,.48f,1.33f); Hiss(716,140,.54f,1.76f);
+                        Hiss(1690,3420,.49f,1.34f,.014f,.053f); Glug(7,.13f,300,.41f); break;
                     case "move":
-                        Hiss(559,1740,.61f,1.2f,0,.1f); Tone(270,974,.38f,.58f,.03f,.05f);
-                        Glug(4,.2f,565,.245f); break;
+                        Hiss(559,1740,.61f,1.17f,0,.1f); Tone(270,974,.37f,.53f,.03f,.05f);
+                        Glug(5,.20f,565,.27f); break;
                     case "win":
-                        Thump(.79f); Hiss(432,2950,1.05f,1.33f,.019f,.11f);
-                        Tone(372,1610,.69f,.59f,.052f,.11f); Glug(10,.23f,951,.65f); break;
+                        Thump(.82f); Hiss(446,3460,.88f,1.28f,.015f,.107f);
+                        Chime(784,.45f,.055f,.65f); Glug(10,.213f,762,.61f); break;
                     case "lose":
-                        Tone(305,80,.8f,.61f,0,.076f); Hiss(1580,197,.86f,1.07f,.029f,.1f);
-                        Glug(3,.45f,246,.38f); break;
+                        Tone(275,82,.72f,.52f,0,.068f); Hiss(1820,202,.83f,1.08f,.029f,.1f);
+                        Glug(4,.36f,246,.39f); break;
                     case "hook":
-                        Tone(218,1215,.184f,.72f); Hiss(3290,500,.312f,.64f);
-                        Tone(570,142,.247f,.48f,.129f); break;
+                        Tone(207,1270,.151f,.62f); Hiss(3290,500,.268f,.76f);
+                        Tone(564,132,.182f,.46f,.141f);
+                        for(int i=0;i<6;i++) Knock(462-i*43,.33f,.097f+i*.032f);
+                        break;
                     case "rotor":
-                        for (int i=0;i<7;i++) Hiss(480,1720,.115f,.89f,.08f*i-.004f*i*i,.014f);
-                        Tone(118,362,.638f,.36f,0,.087f); break;
+                        for (int i=0;i<11;i++) Hiss(480,2120,.125f,.84f,.088f*i-.003f*i*i,.014f);
+                        Tone(118,354,.69f,.32f,0,.091f); break;
                     case "danger":
-                        Tone(380,214,.37f,.63f,0,.033f); Hiss(317,1190,.45f,1.02f,0,.067f); break;
+                        Tone(386,196,.37f,.6f,0,.027f); Hiss(317,1230,.45f,1.04f,0,.064f); break;
                 }
                 float peak=.62f;
                 for (int i=0;i<frames;i++) peak=Mathf.Max(peak,Mathf.Abs(pcm[i]));
                 var data=new float[frames];
-                for (int i=0;i<frames;i++) data[i]=pcm[i]*(.87f/peak)*Mathf.Min(1,(frames-1-i)/(Hz*.005f));
+                for (int i=0;i<frames;i++)
+                    data[i]=pcm[i]*(.84f/peak)*Mathf.Min(1,(frames-1-i)/(Hz*.005f));
                 return Make(name,data,1);
             }
 
+            static readonly string[] Names={
+                "Exhaust","Prop cavitation","Bow wake","Carve","Turbine","Grinding","Air","Harbor"
+            };
+            // Asymmetric valve pulses and amplitude modulation introduce a
+            // little DC. Remove the mean without changing the wrap point.
+            static AudioClip MotorLoop(string name,float[] samples)
+            {
+                double total=0;
+                for(int i=0;i<samples.Length;i++) total+=samples[i];
+                float offset=(float)(total/samples.Length);
+                for(int i=0;i<samples.Length;i++) samples[i]=(samples[i]-offset)*.97f;
+                return Make(name,samples,1);
+            }
             public AudioClip Loop(int layer)
             {
-                if (layer==1)
+                // Two pressure pulses per crank turn. The asymmetric second
+                // pulse leaves some low-end torque audible on small speakers.
+                if (layer==0)
                 {
-                    // Integer cycles over two seconds keep phase continuous.
-                    var motor=new float[Hz*2];
-                    for (int i=0;i<motor.Length;i++)
+                    var data=new float[Hz*2];
+                    float air=0;
+                    for (int i=0;i<data.Length;i++)
                     {
                         float t=i/(float)Hz;
-                        float phase=t*84+.073f*Sin(t*5)+.018f*Sin(t*11.5f);
-                        float pulse=.84f+.14f*Sin(t*18)+.02f*Sin(t*4.5f);
-                        motor[i]=pulse*(.55f*Sin(phase)+.17f*Sin(phase*2.0f+.04f)+
-                            .128f*Sin(phase*3f+.1f)+.1f*Sin(phase*.5f));
+                        float crank=t*48+.048f*Sin(t*4)+.023f*Sin(t*11.5f);
+                        float ignition=crank*2+.038f*Sin(crank);
+                        float gate=.81f+.13f*Sin(crank+.025f)+.06f*Sin(t*6.5f);
+                        float body=.41f*Sin(ignition)+.20f*Sin(ignition*2+.09f)
+                            +.14f*Sin(ignition*3+.13f)+.11f*Sin(crank);
+                        air+=.25f*(Noise()-air);
+                        float rasp=(.13f*Sin(ignition*5)+.06f*Sin(ignition*7)+air*.54f)
+                            *(.5f+.5f*Sin(ignition+.049f));
+                        data[i]=Mathf.Clamp(gate*(body+rasp),-.86f,.86f);
                     }
-                    return Make("Two-stroke",motor,1);
+                    return MotorLoop(Names[layer],data);
                 }
-                int channels=layer==0 ? 2:1;
-                int length=layer==0?Hz*6:Hz*2, overlap=Hz/10;
-                var data=new float[channels*length];
-                float filter=layer==0 ? .095f:layer==2 ? .34f:layer==3 ? .61f:.209f;
+                int channels=layer==7||layer==2||layer==6 ? 2:1;
+                int length=layer==7 ? Hz*6:Hz*2, overlap=Hz/8;
+                var samples=new float[channels*length];
                 for (int ch=0;ch<channels;ch++)
                 {
-                    float low=0,slow=0;
+                    float low=0,slow=0,deep=0,swell=0;
                     for (int i=0;i<length+overlap;i++)
                     {
                         float t=i/(float)Hz;
-                        float swell=.74f+.17f*Sin(t*(ch==0 ? .31f:.49f)+ch*.24f)+.09f*Sin(t*1.91f);
-                        low+=filter*(Noise()-low);
-                        slow+=filter*(layer==0 ? .12f:.33f)*(low-slow);
-                        float signal=Mathf.Clamp((low-slow)*swell*(layer==0?1.47f:1.12f),-.95f,.95f);
-                        if (i<length) data[i*channels+ch]=signal;
+                        float n=Noise();
+                        low+=.49f*(n-low);
+                        slow+=.149f*(low-slow);
+                        deep+=.061f*(slow-deep);
+                        swell+=.014f*(deep-swell);
+                        float breeze=.71f+.18f*Sin(t*(ch==0?.646f:.47f)+ch*.24f)+.11f*Sin(t*1.57f);
+                        float bass=deep-swell, mid=slow-deep, top=low-slow;
+                        float signal;
+                        switch(layer)
+                        {
+                            case 1:
+                                float blade=t*143+.069f*Sin(t*13);
+                                float chop=.53f+.33f*Sin(blade)+.14f*Sin(blade*2);
+                                signal=(1.39f*mid+.43f*top+.22f*Sin(blade*2+.039f*Sin(t*17)))*chop;
+                                break;
+                            case 2:
+                                float foam=.74f+.19f*Sin(t*10.44f+ch*.37f)+.07f*Sin(t*18.8f);
+                                signal=(bass*1.43f+mid*1.24f+top*.37f)*foam*breeze;
+                                break;
+                            case 3:
+                                signal=(.86f*top+.72f*mid+.46f*bass)*(.78f+.22f*Sin(t*21+.16f*Sin(t*4)));
+                                break;
+                            case 4:
+                                float spool=t*268+.23f*Sin(t*5.4f);
+                                signal=(1.68f*bass+1.13f*mid+.26f*top)*(.86f+.14f*Sin(t*47))
+                                    +.10f*Sin(spool)+.055f*Sin(spool*2.017f);
+                                break;
+                            case 5:
+                                // Wheel buzz, metallic squeal, then a soft
+                                // clunk at every rail joint, all speed-linked.
+                                float train=t*12;
+                                float joint=Mathf.Max(0,1-(train-(int)train)*7);
+                                float rattle=.65f+.19f*Sin(t*96)+.16f*Sin(t*23);
+                                signal=(.52f*top+.77f*mid+.14f*Sin(t*392+.044f*Sin(t*37))
+                                    +.067f*Sin(t*1016+.1f*Sin(t*8)))*rattle
+                                    +joint*joint*(.43f*Sin(t*180)+.70f*top);
+                                break;
+                            case 6: signal=(2.14f*bass+.43f*mid+.104f*top)*breeze; break;
+                            default:
+                                float surf=Mathf.Max(0,Sin(t*.31f+ch*.093f));
+                                signal=(1.74f*bass+(.47f+.52f*surf)*mid+.16f*surf*top)*breeze;
+                                break;
+                        }
+                        signal=Mathf.Clamp(signal,-.84f,.84f);
+                        if (i<length) samples[i*channels+ch]=signal;
                         else
                         {
                             int j=(i-length)*channels+ch;
-                            data[j]=Mathf.Lerp(signal,data[j],(i-length)/(float)overlap);
+                            samples[j]=Mathf.Lerp(signal,samples[j],(i-length)/(float)overlap);
                         }
                     }
                 }
-                string name = layer==0 ? "Lagoon ambience" : layer==2 ? "Bow spray" : layer==3 ? "Skid" : "Jet wash";
-                return Make(name,data,channels);
+                return channels==1 ? MotorLoop(Names[layer],samples) : Make(Names[layer],samples,channels);
             }
         }
     }
 }
-

@@ -5,7 +5,7 @@ using static UnityEngine.Mathf;
 
 namespace Regatta
 {
-    public enum Page {Home,Setup,Help,Grid,Run,Pause,Results}
+    public enum Page {Home,Setup,Help,Grid,Run,Pause,Results,Audio}
     public sealed partial class RaceDirector : MonoBehaviour
     {
         public Handling tune;
@@ -27,6 +27,7 @@ namespace Regatta
             new Vector4(85,30,4.4f,0),new Vector4(-84,-38,4.4f,0)
         };
         public Juice fx;
+        public Soundtrack sound;
         [System.NonSerialized] public Course course;
         [System.NonSerialized] public Chase[] views;
         public int mode,size=4,humans=1,crewSize=1,stage,handling=1;
@@ -62,20 +63,22 @@ namespace Regatta
             muted=PlayerPrefs.GetInt("Mute",0)==1;handling=PlayerPrefs.GetInt("Rudder",1);
             hints=PlayerPrefs.GetInt("Coach",1)!=0;
             foyer=new GameObject("Front desk");var c=foyer.AddComponent<Camera>();c.clearFlags=CameraClearFlags.SolidColor;c.cullingMask=0;c.backgroundColor=new Color(.028f,.06f,.14f);foyer.AddComponent<AudioListener>();
+            sound=gameObject.AddComponent<Soundtrack>();sound.Init(this);
             ui=gameObject.AddComponent<Deck>();ui.Init(this);SetPage(Page.Home);
         }
         public void Save(){
+            sound.Apply();
             PlayerPrefs.SetInt("Mute",muted?1:0);PlayerPrefs.SetInt("Rudder",handling);PlayerPrefs.SetInt("Coach",hints?1:0);PlayerPrefs.Save();
         }
         public void SetPage(Page p){
             page=p;Time.timeScale=p==Page.Run?1:0;
             Cursor.visible=p!=Page.Run&&p!=Page.Grid;
-            if(fx)fx.Mix(p!=Page.Run&&p!=Page.Grid,muted);
+            sound.Apply();
             ui.Open(p);
         }
         void OnDestroy(){Time.timeScale=1;Cursor.visible=true;}
         void Release(){
-            if(match){match.SetActive(false);course.Dispose();Destroy(match);}
+            if(match){sound.End(fx);match.SetActive(false);course.Dispose();Destroy(match);fx=null;}
             drops.Clear();shots.Clear();System.Array.Clear(ramAgain,0,64);foyer.SetActive(true);
         }
         public void Home(){Release();SetPage(Page.Home);}
@@ -87,6 +90,7 @@ namespace Regatta
             match=new GameObject(stage==0?"Sunstroke Cay":"Tub Trouble");
             look=match.AddComponent<TideLook>();look.Initialize(stage==1);
             fx=match.AddComponent<Juice>();fx.Initialize(look.Solid,look.Foam);
+            sound.Begin(fx);
             course=new Course(match.transform,look,stage==1,race,tune);
             glass=null;
             if(stage==0){glass=match.AddComponent<Glasshouse>();glass.Initialize();match.AddComponent<Festival>().Initialize(look.Solid);}
@@ -114,10 +118,10 @@ namespace Regatta
 #endif
             if(page!=Page.Grid&&page!=Page.Run){ui.Navigate();return;}
             if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.P)||Input.GetKeyDown(KeyCode.JoystickButton7)){
-                SetPage(Page.Pause);return;
+                SetPage(Page.Pause);sound.Navigate(-1);return;
             }
             if(Input.GetKeyDown(KeyCode.H)){hints=!hints;Save();}
-            if(humans==1&&Input.GetKeyDown(KeyCode.M)){muted=!muted;fx.Mix(false,muted);Save();}
+            if(humans==1&&Input.GetKeyDown(KeyCode.M)){muted=!muted;Save();sound.Navigate(2);}
             if(practice&&Input.GetKeyDown(KeyCode.R))boats[0].Spawn();
             for(int i=0;i<humans;i++){
                 var b=boats[i];int pad=padCount==1&&humans==2?i-1:i<padCount?i:-1;
