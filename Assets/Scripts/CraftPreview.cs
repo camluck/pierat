@@ -14,10 +14,10 @@ namespace Regatta {
             var shader=Resources.Load<Shader>("Shaders/Flux");
             podium=new Material(shader){color=new Color(.055f,.068f,.10f)};
             ring=new Material(shader){color=new Color(.12f,.45f,.57f)};
-            top=new Material(shader){color=new Color(.13f,.15f,.21f)};
-            Plinth("Plinth base",new Vector3(0,-1.24f,0),new Vector3(7.7f,.15f,7.7f),podium);
-            Plinth("Illuminated edge",new Vector3(0,-1.06f,0),new Vector3(7.5f,.025f,7.5f),ring);
-            Plinth("Plinth surface",new Vector3(0,-1.015f,0),new Vector3(7.35f,.026f,7.35f),top);
+            top=new Material(shader){color=new Color(.055f,.066f,.09f)};
+            Plinth("Plinth base",new Vector3(0,-1.24f,0),new Vector3(5.8f,.15f,5.8f),podium);
+            Plinth("Illuminated edge",new Vector3(0,-1.06f,0),new Vector3(5.6f,.025f,5.6f),ring);
+            Plinth("Plinth surface",new Vector3(0,-1.015f,0),new Vector3(5.45f,.026f,5.45f),top);
             camera.depth=-50;camera.enabled=false;target=new RenderTexture(1000,650,24,RenderTextureFormat.ARGB32){name="Garage live preview",antiAliasing=1};target.Create();camera.targetTexture=target;
         }
         void Plinth(string title,Vector3 at,Vector3 size,Material material){

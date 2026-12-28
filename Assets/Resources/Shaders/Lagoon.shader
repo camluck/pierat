@@ -27,14 +27,28 @@ Shader "Regatta/Lagoon" {
    half4 frag(v2f i):SV_Target{
      float2 p=i.world.xz;float t=_Time.y;float d=length(_WorldSpaceCameraPos-i.world);
      float2 px=fwidth(p);float aa=clamp(length(px)*.7,.025,.7);
-     float a=sin(p.x*.66+p.y*.22+t*1.45),b=sin(p.x*.28-p.y*.81-t*1.15),c=sin(1.5*p.x+.84*p.y+a*.7+t*.92);
-     float ripple=a*.31+b*.22+c*.08;
-     float nearFade=1-smoothstep(60.,146.,d);
-     float gloss=pow(saturate(.5+.5*(a*.8+b*.2)),5)*(.3+.7*nearFade);
-     float3 col=float3(.023,.055,.101)+ripple*float3(.038,.067,.11)+gloss*float3(.07,.115,.18);
+     // Layer directional swells with small, irregular broken crest lines.
+     // Analytic only: no reflection camera, shadow map, noise texture or ray march.
+     float warp=sin(p.x*.19-p.y*.26+t*.53);
+     float a=sin(p.x*.70+p.y*.32+t*1.42+warp*1.4);
+     float b=sin(p.x*.29-p.y*.94-t*1.10+a*.40);
+     float c=sin(1.76*p.x+.98*p.y+a*.72+b*.58+t*.92);
+     float h=sin(p.x*2.42-p.y*3.48+t*2.4+warp*1.3+b*.65);
+     float q=sin(p.x*4.3+p.y*1.44-t*1.6+c*.9);
+     float nearFade=1-smoothstep(54.,145.,d);
+     float swell=.44*a+.28*b+.12*c;
+     float shimmer=.42*c+.35*h+.23*q;
+     float foot=clamp(fwidth(shimmer),.012,.24);
+     float glint=smoothstep(.66-foot,.87+foot,shimmer)*nearFade;
+     float thinGlint=(1-smoothstep(.025,.045+foot,abs(shimmer-.60)))*smoothstep(.3,.85,a)*nearFade;
+     float3 col=float3(.009,.031,.062)+swell*float3(.009,.027,.046);
+     col+=float3(.018,.052,.085)*smoothstep(.15,.75,a*b+c*.3);
+     col+=glint*float3(.10,.23,.32)+thinGlint*float3(.04,.12,.19);
      float3 view=normalize(_WorldSpaceCameraPos-i.world);
      float grazing=pow(1-saturate(view.y),3);
-     col+=grazing*float3(.055,.071,.11);
+     // Broad reflected stadium light, modulated by fine surface interference.
+     float3 lightBand=lerp(float3(.015,.105,.16),float3(.15,.033,.047),smoothstep(-40,40,p.y));
+     col+=grazing*lightBand*(.34+.66*smoothstep(-.4,.66,shimmer));
      float r=length(p), end=abs(p.y);
      float3 cyan=float3(.15,.83,1.), coral=float3(1.,.26,.29), white=float3(.67,.78,.88);
      float3 team=p.y>0?coral:cyan;
