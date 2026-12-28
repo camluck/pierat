@@ -20,7 +20,8 @@ namespace Regatta
         }
         static readonly Record[] songs={
             new Record("HIGHWATER","Highwater",144,8),
-            new Record("NIGHT FERRY","NightFerry",172,8)
+            new Record("NIGHT FERRY","NightFerry",172,8),
+            new Record("LOW TIDE","LowTide",96,4)
         };
         const int Playlist=0, Repeat=1, Adaptive=2;
         readonly AudioSource[] decks=new AudioSource[2];
@@ -45,8 +46,20 @@ namespace Regatta
                 s.playOnAwake=false; s.spatialBlend=0; s.dopplerLevel=0;
                 s.volume=0; s.priority=28;
             }
-            track=Clamp(PlayerPrefs.GetInt("Radio.Track",0),0,songs.Length-1);
+            track=Clamp(PlayerPrefs.GetInt("Radio.Track",songs.Length-1),0,songs.Length-1);
             mode=Clamp(PlayerPrefs.GetInt("Radio.Mode",0),0,Adaptive);
+            // A listening link picks the opening record for this session only.
+            // Keep saved volume and mute settings, and never load an arbitrary URL.
+            var url=Application.absoluteURL;
+            if(!string.IsNullOrEmpty(url) && url.Contains("?")){
+                var query=url.Substring(url.IndexOf('?')+1).Split('#')[0];
+                foreach(string arg in query.Split('&'))
+                    for(int i=0;i<songs.Length;i++)
+                        if(string.Equals(arg,"track="+songs[i].asset,System.StringComparison.OrdinalIgnoreCase)){
+                            track=i;
+                            if(mode==Adaptive)mode=Playlist;
+                        }
+            }
             for(int i=0;i<songs.Length;i++){
                 var clip=clips[i]=Resources.Load<AudioClip>("Music/"+songs[i].asset);
                 if(clip && clip.loadState==AudioDataLoadState.Unloaded)clip.LoadAudioData();
