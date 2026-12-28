@@ -74,6 +74,7 @@ namespace Regatta
         }
         public void Begin(Juice fx)
         {
+            radio?.BeginMatch();
             fx.LocalCue+=Cue;
             pressure=hold=duck=intensity=0;
             for(int i=0;i<2;i++){lastRing[i]=0;retrigger[i]=0;}

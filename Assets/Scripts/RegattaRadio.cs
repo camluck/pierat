@@ -23,16 +23,18 @@ namespace Regatta
             new Record("NIGHT FERRY","NightFerry",172,8),
             new Record("LOW TIDE","LowTide",96,4)
         };
-        const int Playlist=0, Repeat=1, Adaptive=2;
+        const int Shuffle=0, Repeat=1, Adaptive=2;
         readonly AudioSource[] decks=new AudioSource[2];
         readonly AudioClip[] clips=new AudioClip[songs.Length];
         int track, mode, front;
+        int linkedOpener=-1;
+        readonly System.Random shuffle=new System.Random();
         float blend=1, fadeLength, previousLevel, adaptiveLevel;
         bool pending, failed, wasGrid, sampled;
         float entry, fade;
         public bool IsAdaptive => mode==Adaptive || failed;
         public string Title => IsAdaptive?"PILOT BAND":songs[track].title;
-        public string Playback => IsAdaptive?"Adaptive":mode==Repeat?"Repeat one":"Playlist";
+        public string Playback => IsAdaptive?"Adaptive":mode==Repeat?"Repeat one":"Shuffle";
         public int Tempo => IsAdaptive?125:songs[track].bpm;
         public float ShownAt {get;private set;} = -10;
         public float Position => !IsAdaptive && decks[front].clip?decks[front].time:0;
@@ -56,8 +58,8 @@ namespace Regatta
                 foreach(string arg in query.Split('&'))
                     for(int i=0;i<songs.Length;i++)
                         if(string.Equals(arg,"track="+songs[i].asset,System.StringComparison.OrdinalIgnoreCase)){
-                            track=i;
-                            if(mode==Adaptive)mode=Playlist;
+                            track=linkedOpener=i;
+                            if(mode==Adaptive)mode=Shuffle;
                         }
             }
             for(int i=0;i<songs.Length;i++){
@@ -67,6 +69,28 @@ namespace Regatta
             }
             if(!IsAdaptive)Request(0,.28f);
         }
+        // Draw once per start, never when resuming a paused countdown. Each
+        // bit is a song still owed a launch, independent of mid-round fades.
+        public void BeginMatch()
+        {
+            int forced=linkedOpener;
+            linkedOpener=-1;
+            if(IsAdaptive || mode!=Shuffle)return;
+            int all=(1<<songs.Length)-1;
+            int remaining=PlayerPrefs.GetInt("Radio.Remaining",all)&all;
+            int last=PlayerPrefs.GetInt("Radio.LastOpener",-1);
+            if(remaining==0 || forced>=0)remaining=all;
+            int choices=remaining;
+            if(last>=0 && last<songs.Length)choices&=~(1<<last);
+            if(choices==0)choices=remaining;
+            int count=0;
+            for(int i=0;i<songs.Length;i++)
+                if((choices & (1<<i))!=0 && shuffle.Next(++count)==0)track=i;
+            if(forced>=0)track=forced;
+            PlayerPrefs.SetInt("Radio.Remaining",remaining & ~(1<<track));
+            PlayerPrefs.SetInt("Radio.LastOpener",track);
+            PlayerPrefs.Save();
+        }
         void Fail(string title)
         {
             Debug.LogWarning("Cannot load "+title+". Using the adaptive score.");
@@ -75,8 +99,9 @@ namespace Regatta
         public void Next(int direction)
         {
             if(failed)return;
+            linkedOpener=-1;
             // A manual skip from the live band returns to the playlist.
-            if(IsAdaptive)mode=Playlist;
+            if(IsAdaptive)mode=Shuffle;
             else track=(track+songs.Length+direction)%songs.Length;
             Request(0,.36f);
             Store();
@@ -146,7 +171,7 @@ namespace Regatta
                 sampled=true;
                 Debug.Log("Radio playing "+Title+" / "+Tempo+" BPM / "+a.clip.channels+" ch");
             }
-            if(mode!=Playlist)return;
+            if(mode!=Shuffle)return;
             // Let the ending fill play, then overlap the next pickup briefly.
             if(pos>=a.clip.length-.48f || (sampled && !a.isPlaying)){
                 track=(track+1)%songs.Length;

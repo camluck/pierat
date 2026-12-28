@@ -1,6 +1,6 @@
-# Pie-Rat Bomb Brigade · Playtest 06
+# Pie-Rat Bomb Brigade · Playtest 07
 
-**[Play the Unity game in your browser](https://camluck.github.io/pierat-play/?v=06)**
+**[Play the Unity game in your browser](https://camluck.github.io/pierat-play/?v=07)**
 
 ![Pie-Rat Bomb Brigade](Playtest/Title.png)
 
@@ -10,7 +10,7 @@ The WebGL 2 player uses the same Unity scene and 120 Hz boat physics as the nati
 
 ## Original soundtrack
 
-Open [Low Tide](https://camluck.github.io/pierat-play/?v=06&track=LowTide) to start with the hip-hop track. Click the game to hear the intro, or press Enter to cue the beat for launch.
+Open [Low Tide](https://camluck.github.io/pierat-play/?v=07&track=LowTide) to start with the hip-hop track. Click the game to hear the intro, or press Enter to cue the beat for launch.
 
 Press **T** to change the track at any time, or select the record on the title screen. Open **Audio mix** from the main menu or press **P** during a match. Use the left and right arrows on a controller or keyboard, or click the controls. The game remembers the chosen track, playback mode, music and effects volumes on this device.
 
@@ -18,10 +18,10 @@ Press **T** to change the track at any time, or select the record on the title s
 | --- | --- | --- | --- |
 | Highwater | Festival electro, F minor | 144 BPM | 1m 33s |
 | Night Ferry | Drum and bass, F♯ minor | 172 BPM | 1m 29s |
-| [Low Tide](https://camluck.github.io/pierat-play/?v=06&track=LowTide) | Hip-hop, G minor | 96 BPM | 1m 40s |
+| [Low Tide](https://camluck.github.io/pierat-play/?v=07&track=LowTide) | Hip-hop, G minor | 96 BPM | 1m 40s |
 | Pilot Band | Adaptive, with different bass parts for each arena | 125 BPM | Continuous |
 
-**Playlist** crossfades between the three tracks. **Repeat one** loops your selection. **Adaptive** brings back the live score from Playtest 04 and reacts to speed, cargo, grinds and swirls. Pressing T from Adaptive returns to the playlist. Each launch cues the buildup into the first drop. During a match the music leaves room for hits, the final countdown and a successful delivery. Press M to mute. In a split-screen match M fires the second pilot’s weapon, so pause first to mute.
+**Shuffle** gives all three tracks a turn as match opener before drawing a new order. Restarts and rematches count. Pausing keeps the same track. A direct song link picks the first opener, then shuffle takes over. The radio crossfades between tracks during play. **Repeat one** loops your selection. **Adaptive** brings back the live score from Playtest 04 and reacts to speed, cargo, grinds and swirls. Pressing T from Adaptive returns to Shuffle. Each launch cues the buildup into the first drop. During a match the music leaves room for hits, the final countdown and a successful delivery. Press M to mute. In a split-screen match M fires the second pilot’s weapon, so pause first to mute.
 
 The recordings are original stereo instrumentals. The game includes all three 44.1 kHz masters under Assets/Resources/Music. To edit an arrangement, run the corresponding Python file under Tools/Music with NumPy, SciPy and FFmpeg installed. Each writes a WAV beside the script. Copy the new master into Assets/Resources/Music and update its bar count and tempo in RegattaRadio.cs if the first drop moved. The build uses Unity’s audio importer.
 

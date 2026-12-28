@@ -122,7 +122,7 @@ public static class HarborBuild
     }
 
     [MenuItem("Pie Rat/Build Mac %#j")]
-    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/PieRat-Surge-06.app");
+    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/PieRat-Surge-07.app");
 
     [MenuItem("Pie Rat/Build Windows")]
     public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/PieRat.exe");
