@@ -12,6 +12,7 @@ namespace Regatta
         public int effects {get;private set;}
         RaceDirector g;
         PilotBand band;
+        public RegattaRadio radio {get;private set;}
         bool focused=true;
         float intensity, pressure, duck, hold, master, lastHover=-5;
         int movementTimer, finishTimer;
@@ -38,6 +39,7 @@ namespace Regatta
 #endif
             band=gameObject.AddComponent<PilotBand>();
             band.Init();
+            radio=new RegattaRadio(gameObject);
             for(int i=0;i<3;i++){
                 pings[i]=Beacon(i-1);
                 var source=prompts[i]=gameObject.AddComponent<AudioSource>();
@@ -59,7 +61,7 @@ namespace Regatta
             bool silence=!focused||g.muted;
             EffectsGain=silence ? 0 : Pow(effects*.1f,1.4f);
             if(g.fx)g.fx.Mix(g.page!=Page.Grid&&g.page!=Page.Run,silence);
-            if(silence)master=0;
+            if(silence){master=0;radio?.Silence();}
             for(int i=0;i<prompts.Length;i++)
                 if(prompts[i]) prompts[i].volume=promptLevels[i]*EffectsGain;
         }
@@ -99,7 +101,7 @@ namespace Regatta
                 case "hit":case "land":Pocket(.1f+.24f*strength,.07f);break;
                 case "sink":Pocket(.55f,.32f);break;
                 case "boost":case "slipstream":pressure=Max(pressure,.66f);break;
-                case "go":Pocket(.48f,.12f);pressure=.72f;break;
+                case "go":Pocket(.12f,.055f);pressure=.72f;break;
                 case "move":case "spill":Pocket(.37f,.14f);break;
             }
         }
@@ -170,6 +172,7 @@ namespace Regatta
         void Update()
         {
             if(!band||!g)return;
+            if(Input.GetKeyDown(KeyCode.T))radio.Next(1);
             float dt=Min(.1f,Time.unscaledDeltaTime);
             bool run=g.page==Page.Run, grid=g.page==Page.Grid,results=g.page==Page.Results;
             bool menu=!run&&!grid&&!results;
@@ -178,11 +181,16 @@ namespace Regatta
             intensity=Lerp(intensity,target,1-Exp(-dt*(target>intensity?6f:1.7f)));
             hold-=dt;
             if(hold<=0) duck=MoveTowards(duck,0,dt*1.55f);
-            float scale=grid?.22f:g.page==Page.Pause?.32f:g.page==Page.Help?.52f:1;
+            float scale=grid?Lerp(.45f,1,InverseLerp(1.2f,0,g.countdown)):
+                g.page==Page.Pause?.38f:g.page==Page.Help?.59f:1;
             float desired=!focused||g.muted?0:Pow(music*.1f,1.3f)*scale*(1-duck);
             master=Lerp(master,desired,1-Exp(-dt*(desired<master?34f:8f)));
             if(desired==0&&master<.001f)master=0;
-            band.Mix(intensity,master,g.stage==1,menu,dt);
+            // Keep the three layers of the mix distinct. Motor and wake inform
+            // speed, the records carry the pulse, and events open brief gaps.
+            float trim=run?Lerp(.365f,.455f,intensity):grid?.455f:.495f;
+            radio.Tick(g.page,g.countdown,master*trim,dt);
+            band.Mix(intensity,master*radio.BandLevel,g.stage==1,menu,dt);
         }
         void OnApplicationFocus(bool active){
             focused=active;

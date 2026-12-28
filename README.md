@@ -1,6 +1,6 @@
-# Pie-Rat Bomb Brigade · Playtest 04
+# Pie-Rat Bomb Brigade · Playtest 05
 
-**[Play the Unity game in your browser](https://camluck.github.io/pierat-play/)**
+**[Play the Unity game in your browser](https://camluck.github.io/pierat-play/?v=05)**
 
 ![Pie-Rat Bomb Brigade](Playtest/Title.png)
 
@@ -8,13 +8,23 @@
 
 The WebGL 2 player uses the same Unity scene and 120 Hz boat physics as the native builds. Click the game or press Enter to activate audio. Press Enter for a brawl and hold W through the opening swirl. P pauses even in fullscreen. Keyboard or gamepad required. Multiplayer is local split-screen.
 
-## Audio mix
+## Original soundtrack
 
-Open **Audio mix** from the main menu or pause screen. Set music and effects independently with the arrow keys or by clicking the bars. The game remembers both levels on this device. M mutes everything without changing those levels. In split-screen matches M fires the second pilot’s weapon, so pause first to mute.
+Press **T** to change the track at any time, or select the record on the title screen. Open **Audio mix** from the main menu or press **P** during a match. Use the left and right arrows on a controller or keyboard, or click the controls. The game remembers the chosen track, playback mode, music and effects volumes on this device.
 
-- **PilotBand.cs** builds the score at runtime. Both arenas share a 125 BPM pulse with separate bass parts. Listen for the drums and bells as the boat accelerates, fills up, grinds or catches a swirl.
-- **Juice.cs** synthesizes the effects, including a load-sensitive motor, spray, rail rattle and cues for the six weapons. Each pie raises the pitch of the next pickup. Heavy impacts temporarily lower the level of other sounds.
-- **Soundtrack.cs** mixes both local players and cues the last ten seconds. With pies aboard, two short stereo notes signal the fish at 37 m and 19 m. Their placement follows its position relative to the camera. Audio never controls simulation time.
+| Track | Style | Tempo | Length |
+| --- | --- | --- | --- |
+| Highwater | Festival electro, F minor | 144 BPM | 1m 33s |
+| Night Ferry | Drum and bass, F♯ minor | 172 BPM | 1m 29s |
+| Pilot Band | Adaptive, with different bass parts for each arena | 125 BPM | Continuous |
+
+**Playlist** crossfades between the two studio tracks. **Repeat one** loops your selection. **Adaptive** brings back the live score from Playtest 04 and reacts to speed, cargo, grinds and swirls. Pressing T from Adaptive returns to the playlist. Each launch cues the buildup into the first drop. During a match the music leaves room for hits, the final countdown and a successful delivery. Press M to mute. In a split-screen match M fires the second pilot’s weapon, so pause first to mute.
+
+The recordings are original stereo instrumentals. The game includes both 44.1 kHz masters under Assets/Resources/Music. To edit an arrangement, run the corresponding Python file under Tools/Music with NumPy, SciPy and FFmpeg installed. Each writes a WAV beside the script. Copy the new master into Assets/Resources/Music and update its bar count and tempo in RegattaRadio.cs if the first drop moved. The build uses Unity’s audio importer.
+
+- **RegattaRadio.cs** handles song cues, transitions and looping on two audio sources. PilotBand.cs synthesizes the adaptive score and menu sounds.
+- **Juice.cs** generates the motor, propeller, granular water, rail joints, launch bursts and six weapons. Listen for the ascending pie notes and the splash and cheer when you score.
+- **Soundtrack.cs** mixes both local players and cues the last ten seconds. With pies aboard, two stereo notes signal the fish at 37 m and 19 m. Their position follows its bearing relative to the camera.
 
 ## First run in Unity
 

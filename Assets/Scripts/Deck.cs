@@ -160,6 +160,7 @@ namespace Regatta
             if(g.page==Page.Home&&accept){
                 if(choice==0)g.StartGame();
                 else if(choice==1)g.SetPage(Page.Setup);
+                else if(choice==4)g.sound.radio.Next(1);
                 else{prior=Page.Home;g.SetPage(choice==2?Page.Help:Page.Audio);}
             }else if(g.page==Page.Help&&(accept||cancel))g.SetPage(prior);
             else if(g.page==Page.Setup){
@@ -208,6 +209,10 @@ namespace Regatta
             for(int i=0;i<4;i++)Plate(x+162+i*5,H-43,3,i==1?17:i==2?10:i==0?6:13,tint,0);
             Left("Audio mix",x+188,H-43,16,tint);
             Mark("angle",x+285,H-43,17,tint);
+            if(g.sound.radio!=null){
+                hits.Add(new Rect(W-365,H-104,335,78));
+                RecordBadge(W-198,H-65,choice==4);
+            }
         }
         string Mission=>g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
         void SettingBack(Texture2D picture){
@@ -279,24 +284,69 @@ namespace Regatta
             Right(amount==0?"Off":(amount*10)+"%",x+244,y,19,active?acid:frost);
             Mark("angle",x-126,y,19,dim,180); Mark("angle",x+272,y,19,dim);
         }
+        // The five bars pulse against the actual position on the record.
+        // The HUD uses the same mark as the mixer, briefly and outside play.
+        void Levels(float x,float y,float size,Color inkColor){
+            var radio=g.sound.radio;
+            float phase=(radio.IsAdaptive?T:radio.Position)*radio.Tempo/60f;
+            for(int i=0;i<5;i++){
+                float h=g.muted||g.sound.music==0?.1f:
+                    .18f+.78f*Abs(Sin(PI*(phase*(1+(i%2)*.5f)+i*.37f)));
+                Plate(x+(i-2)*size*.205f,y,size*.117f,size*h,inkColor,1.5f);
+            }
+        }
+        void RecordBadge(float x,float y,bool active=false){
+            var r=g.sound.radio;
+            var inkColor=active?navy:frost;
+            var accent=active?navy:acid;
+            Cut(x,y,335,78,active?acid:C(6,20,37,240));
+            Levels(x-124,y,31,accent);
+            Left(g.muted||g.sound.music==0?"MUTED":"NOW PLAYING",x-91,y-15,13,accent);
+            Left(r.Title,x-92,y+9,28,inkColor,true);
+            if(active)Plate(x+96,y,30,26,navy,4);
+            if(active)Tag("T",x+96,y,15,acid);else Keycap("T",x+96,y,27);
+            Mark("angle",x+128,y,21,inkColor);
+            if(!r.IsAdaptive)Plate(x-96+102*r.Progress,y+37,204*r.Progress,2,active?navy:aqua,0);
+        }
+        void RecordSelector(float x,float y){
+            var r=g.sound.radio;
+            bool active=choice==hits.Count;
+            hits.Add(new Rect(x-298,y-53,596,106));
+            Color tint=active?acid:aqua;
+            Plate(x,y,596,106,active?C(29,65,78):C(12,34,54,246),3);
+            if(active)Plate(x-296,y,4,106,acid,0);
+            Mark("angle",x-268,y-2,24,tint,180);Mark("angle",x+268,y-2,24,tint);
+            Levels(x-206,y-3,45,tint);
+            Left(r.Title,x-161,y-13,37,active?acid:frost,true);
+            Left(r.IsAdaptive?"Live score":"Now playing",x-159,y+20,16,dim);
+            Right(r.Tempo+" BPM",x+218,y-14,17,tint);
+            Right(r.IsAdaptive?"Live":Clock(Floor(r.Position))+"  /  "+Clock(r.Length),x+218,y+20,16,frost);
+            if(!r.IsAdaptive)Bar(x,y+50,596,4,r.Progress,tint,1);
+        }
         void AudioPanel(){
             if(prior==Page.Home)Backdrop(g.stage==0?cay:tub);
             Plate(W/2,H/2,W,H,C(2,11,23,228),0);
             float x=W/2,y=H/2,l=x-298;
-            Section("SOUND",l,y-278);
-            Left("AUDIO MIX",l,y-210,64,frost,true);
-            Option("Master",g.muted?"Muted":"On",x,y-114,596);
-            VolumeRow("Music",g.sound.music,y-32);
-            VolumeRow("Effects",g.sound.effects,y+58);
-            Left("Select a level or use the left and right arrows",l+2,y+136,17,dim);
-            Button("Back",l+101,y+229,202,62,null,27);
-            Keycap("M",x+168,y+229,27);
-            Left(g.muted?"Unmute":"Mute all",x+197,y+229,17,dim);
+            Section("SOUND",l,y-333);
+            Left("AUDIO MIX",l,y-276,62,frost,true);
+            Keycap("T",x+157,y-269,27);Left("Next track",x+184,y-269,17,dim);
+            Option("Master",g.muted?"Muted":"On",x,y-182,596);
+            VolumeRow("Music",g.sound.music,y-102);
+            VolumeRow("Effects",g.sound.effects,y-16);
+            if(g.sound.radio!=null){
+                RecordSelector(x,y+99);
+                Option("Playback",g.sound.radio.Playback,x,y+194,596);
+            }
+            Button("Back",l+101,y+305,202,62,null,27);
+            Keycap("M",x+168,y+305,27);
+            Left(g.muted?"Unmute":"Mute all",x+197,y+305,17,dim);
         }
         void AdjustMix(float x,bool click,int dir,bool accept,bool cancel){
-            if(cancel||choice==3&&accept){
+            if(cancel||choice==hits.Count-1&&accept){
                 g.sound.Navigate(-1);g.SetPage(prior);choice=prior==Page.Pause?2:3;return;
             }
+            if(choice==3)g.sound.radio.Next(dir);
+            if(choice==4)g.sound.radio.CycleMode(dir);
             if(choice==0){g.muted=!g.muted;g.Save();}
             else if(choice==1||choice==2){
                 int old=choice==1?g.sound.music:g.sound.effects;
@@ -342,7 +392,16 @@ namespace Regatta
                 case Page.Pause:Pause();break;
                 case Page.Audio:AudioPanel();break;
                 case Page.Results:Results();break;
-                default:Hud();break;
+                default:
+                    Hud();
+                    if(!split && !g.muted && g.sound.music>0 && g.sound.radio!=null){
+                        float age=T-g.sound.radio.ShownAt;
+                        if(age<3.2f){
+                            float visible=SmoothStep(0,1,Min(age,3.2f-age)*5);
+                            RecordBadge(W-198+(1-visible)*385,H-173);
+                        }
+                    }
+                    break;
             }
             for(int i=cursor;i<pool.Count;i++)if(pool[i].gameObject.activeSelf)pool[i].gameObject.SetActive(false);
         }

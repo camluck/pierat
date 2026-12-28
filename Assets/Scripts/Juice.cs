@@ -495,7 +495,7 @@ namespace Regatta
             public bool ui, world;
         }
         const int VoiceCount=13, LoopCount=7, Harbor=LoopCount*2;
-        static readonly float[] PiePitch={1f,1f,1.122462f,1.259921f,1.498307f,1.681793f};
+        static readonly float[] PiePitch={1f,.94f,1.012f,1.103f,1.191f,1.294f};
         readonly Voice[] voices = new Voice[VoiceCount];
         readonly AudioClip[] clips = new AudioClip[Cues.Length+LoopCount+1];
         readonly AudioSource[] loops = new AudioSource[Harbor+1];
@@ -686,7 +686,7 @@ namespace Regatta
             voices[voice].until=now+clips[id].length/pitch;
             if (!world && (cue=="hit"||cue=="bank"||cue=="win"||cue=="sink"||cue=="swirl"))
                 duck=Mathf.Max(duck,.38f*strength);
-            headroom=Mathf.Min(headroom,.57f/Mathf.Sqrt(energy+gain*gain));
+            headroom=Mathf.Min(headroom,.54f/Mathf.Sqrt(energy+gain*gain));
             source.volume=sfx*gain*headroom*Soundtrack.EffectsGain;
             source.Play();
             if (!world) LocalCue?.Invoke(cue,Mathf.Max(0,owner),strength);
@@ -731,9 +731,9 @@ namespace Regatta
             float growl=.064f+.035f*plane+.082f*pressure;
             SetLoop(first,volume*growl*(b.grinding?.23f:b.air?.66f:1),rpm,dt);
             SetLoop(first+1,volume*wet*(.04f+.124f*pressure)*plane,rpm*1.02f,dt);
-            SetLoop(first+2,ambience*volume*wet*speed*(.23f+.135f*slip),.79f+.45f*speed,dt);
+            SetLoop(first+2,ambience*volume*wet*speed*(.29f+.154f*slip),.79f+.45f*speed,dt);
             SetLoop(first+3,volume*wet*plane*(b.drift?.153f:.042f)*(.34f+slip),.82f+.42f*slip+.27f*k.charge,dt);
-            SetLoop(first+4,volume*(b.boost?.215f:0),.7f+.56f*speed+(k.currentTime>0?.12f:0),dt);
+            SetLoop(first+4,volume*(b.boost?.24f:0),.7f+.56f*speed+(k.currentTime>0?.12f:0),dt);
             SetLoop(first+5,volume*(b.grinding?.24f:0),.52f+.64f*speed,dt);
             SetLoop(first+6,ambience*volume*speed*speed*(b.air?.245f:.088f),.76f+.39f*speed,dt);
         }
@@ -829,14 +829,70 @@ namespace Regatta
                 => Layer(a,b,d,amp,delay,attack,false);
             void Hiss(float a,float b,float d,float amp,float delay=0,float attack=.005f)
                 => Layer(a,b,d,amp,delay,attack,true);
-            void Thump(float strength,float delay=0)
-                => Tone(194,48,.245f,strength,delay);
-            void Glug(int count,float delay,float pitch,float span)
+            // Excite a resonator with turbulent air. The body of a sound can
+            // follow the jet or hull without pinning the mix to a musical key.
+            void Rush(float from,float to,float seconds,float amount,float at,float rise,float damping=.38f)
             {
-                for (int i=0;i<count;i++)
+                int n=(int)(Hz*seconds), start=(int)(at*Hz);
+                frames=Math.Max(frames,start+n);
+                float key=Tau*from/Hz, delta=Tau*(to-from)/(n*Hz);
+                float band=0, low=0, inverse=1f/n, attack=1/(Hz*rise);
+                // k stays below one for all chosen frequencies at 24 kHz.
+                for(int i=0;i<n;i++,key+=delta)
                 {
-                    float f=pitch*(1+.39f*Noise());
-                    Tone(f,f*1.66f,.107f+Noise()*.032f,.28f+Noise()*.057f,delay+(i+.2f+.19f*Noise())*span/count);
+                    float u=1-i*inverse;
+                    low+=key*band;
+                    band+=key*(Noise()-low-damping*band);
+                    pcm[start+i]+=band*(u*(2-u))*Mathf.Min(1,i*attack)*amount;
+                }
+            }
+
+            // Numerous independent, very short pressure releases. Large
+            // pockets collapse first, leaving finer, higher splashes behind.
+            void Foam(float at,float span,int count,float level)
+            {
+                for(int j=0;j<count;j++)
+                {
+                    float u=(.5f+.5f*Noise());
+                    float scatter=.5f+.5f*Noise();
+                    float size=.13f+scatter*scatter*(.45f+.42f*u);
+                    float hz=280+size*2910;
+                    float time=at+span*u*u;
+                    float amp=(1.15f-.58f*u)*level;
+                    float d=.009f+.041f*(1-size);
+                    Tone(hz,hz*(1.09f+.25f*size),d,.106f*amp,time,.00085f);
+                    Hiss(890+hz,370+hz*.6f,d*.83f,.163f*amp,time,.001f);
+                }
+            }
+            // Soft transom rumble behind a very short resonant front.
+            void Thump(float strength,float delay=0)
+            {
+                Tone(167,58,.086f,.87f*strength,delay,.0014f);
+                Tone(84,49,.241f,.62f*strength,delay+.008f,.011f);
+                Rush(228,86,.229f,1.56f*strength,delay,.003f,.48f);
+            }
+            // A distant stand of shouts blended into the splash. Three
+            // independent formant bands and scattered handclaps, no speech.
+            void Roar(float at,float amount)
+            {
+                Rush(367,691,.86f,.79f*amount,at,.112f,.16f);
+                Rush(762,1135,.79f,.62f*amount,at+.023f,.16f,.23f);
+                Rush(1612,1457,.73f,.29f*amount,at+.041f,.154f,.32f);
+                Hiss(2300,741,.97f,.55f*amount,at+.05f,.13f);
+                for(int j=0;j<36;j++)
+                {
+                    float d=.5f+.5f*Noise();
+                    Hiss(3610,1380,.043f,.158f*(1.3f-d)*amount,at+.15f+d*.77f,.0012f);
+                }
+            }
+            void Crack(float at,float level)
+            {
+                Rush(640,470,.083f,level,at,.001f,.29f);
+                Rush(1460,370,.129f,.51f*level,at+.004f,.0014f,.22f);
+                for (int i=0;i<10;i++)
+                {
+                    float d=(i+.48f*Noise()+.51f)*.0082f;
+                    Hiss(4200,740,.026f,.49f*level*(1-d*9),at+d,.0009f);
                 }
             }
             // Stiff resonances and the softer decaying body have different
@@ -866,148 +922,235 @@ namespace Regatta
                 switch (name)
                 {
                     case "click":
-                        Knock(510,.8f); break;
+                        Knock(510,.8f);
+                        break;
                     case "count":
-                        Knock(280,.61f); Chime(392,.83f,.005f,.156f);
-                        Hiss(3100,1340,.073f,.47f); break;
+                        Knock(288,.94f); Chime(423,.58f,.004f,.112f);
+                        Hiss(3100,1340,.056f,.41f);
+                        break;
                     case "go":
-                        // A short two-reed harbor horn with a breathy attack.
-                        Tone(178,196,.58f,.87f,0,.024f);
-                        Tone(283,294,.5f,.53f,.006f,.019f);
-                        Tone(370,392,.45f,.39f,0,.02f);
-                        Hiss(870,2760,.31f,.71f,0,.061f); Thump(.46f); break;
+                        // The starting horn breaks up as its air pressure falls.
+                        Thump(.59f); Rush(656,418,.47f,.61f,0,.039f);
+                        Tone(180,205,.432f,.51f,0,.018f);
+                        Tone(287,309,.349f,.29f,.009f,.023f);
+                        Rush(1220,619,.37f,.42f,.017f,.024f,.14f);
+                        Hiss(2800,1300,.24f,.46f,.008f,.036f);
+                        break;
                     case "pie":
-                        Tone(306,618,.071f,.46f,0,.0022f);
-                        Chime(784,.70f,.013f,.198f);
-                        Hiss(2690,910,.066f,.49f); break;
+                        // A short shell pop gets progressively smaller as the tray fills.
+                        Knock(478,.73f); Chime(939,.44f,.006f,.096f);
+                        Tone(588,1376,.047f,.34f,.002f,.001f);
+                        Foam(.008f,.073f,11,.77f);
+                        break;
                     case "full":
-                        Knock(379,.65f);
-                        Chime(1568,.57f,.008f,.39f);
-                        Chime(784,.36f,.013f,.3f);
-                        Hiss(3850,1290,.285f,.49f,.017f,.028f);
-                        Glug(2,.054f,530,.094f); break;
+                        Knock(452,.82f); Clack(.054f,.49f);
+                        Chime(1459,.39f,.006f,.19f);
+                        Chime(2117,.23f,.059f,.134f);
+                        Rush(1490,3000,.179f,.29f,.024f,.04f);
+                        Foam(.018f,.14f,24,.67f);
+                        break;
                     case "bank":
-                        // Fish swallowing the cargo, followed by the bell.
-                        Tone(386,88,.146f,.7f,0,.002f);
-                        Hiss(1420,210,.169f,1.14f); Thump(.69f,.018f);
-                        Glug(4,.048f,358,.164f);
-                        Chime(587.33f,.52f,.103f,.42f); Chime(1174.66f,.2f,.118f,.56f);
-                        Hiss(3910,1240,.61f,.46f,.097f,.042f); break;
+                        // The deep gulp and crowd bloom leave room for the score cue.
+                        Tone(341,97,.095f,.46f,0,.0018f);
+                        Thump(.88f,.008f); Rush(284,433,.185f,1.53f,.006f,.012f);
+                        Foam(.02f,.272f,95,1.06f); Knock(422,.49f,.071f);
+                        Chime(1322,.32f,.099f,.25f);
+                        Roar(.067f,.93f);
+                        break;
                     case "gate":
-                        Hiss(680,3420,.26f,.81f,0,.025f);
-                        Knock(360,.45f); Chime(987.77f,.59f,.022f,.29f);
-                        Chime(493.88f,.32f,.022f,.43f); break;
+                        Rush(421,2256,.233f,.67f,0,.058f);
+                        Knock(317,.55f); Chime(1167,.39f,.014f,.155f);
+                        Clack(.082f,.39f);
+                        break;
                     case "hit":
-                        // Rail of a hollow hull snapping against another.
-                        Knock(223,1.11f); Thump(.91f,.007f);
-                        Hiss(3240,370,.172f,1.13f,0,.0012f);
-                        Hiss(475,212,.28f,1.33f,.014f);
-                        Knock(361,.55f,.028f); Knock(523,.28f,.079f);
-                        Tone(151,93,.23f,.48f,.036f); break;
+                        // One hard contact, two hulls flexing, then debris in the wake.
+                        Crack(0,.76f); Thump(1.39f,.002f);
+                        Knock(215,.66f,.005f); Clack(.021f,.43f);
+                        Rush(180,87,.305f,1.74f,.016f,.011f);
+                        Rush(802,329,.17f,.65f,.021f,.003f,.17f);
+                        Knock(329,.35f,.072f); Knock(473,.16f,.125f);
+                        Foam(.047f,.27f,36,.73f);
+                        break;
                     case "spill":
-                        for (int i=0;i<4;i++) Knock(625-i*108,.8f-.11f*i,i*.042f);
-                        Hiss(4140,750,.22f,.44f,.049f); Glug(3,.12f,453,.24f); break;
+                        for (int i=0;i<4;i++) Knock(541-i*104,.8f-.09f*i,i*.048f);
+                        Hiss(3990,750,.185f,.33f,.049f); Foam(.074f,.366f,56,.98f);
+                        break;
                     case "sink":
-                        Thump(.87f); Clack(.018f,.55f);
-                        Tone(258,52,.7f,.54f,.067f,.036f);
-                        Hiss(2380,218,.85f,1.24f,.044f,.061f);
-                        Hiss(610,109,1.06f,1.8f,.07f,.14f);
-                        Glug(13,.11f,274,.73f); break;
-                    case "punch":
-                        Knock(272,.52f); Hiss(760,2960,.124f,1.11f,0,.041f);
-                        Thump(.88f,.054f); Tone(413,92,.148f,.66f,.043f);
-                        Hiss(3460,790,.116f,1.26f,.053f,.002f); break;
-                    case "claws":
-                        Hiss(1640,3120,.164f,.84f,0,.041f);
-                        Clack(.028f,.76f); Clack(.133f,.97f);
-                        Tone(713,341,.136f,.29f,.133f,.002f);
-                        Thump(.61f,.144f); break;
-                    case "urchin":
-                        Hiss(680,4130,.33f,.91f,0,.046f);
-                        for (int i=0;i<6;i++)
+                        Thump(1.2f); Crack(.011f,.83f);
+                        Rush(490,138,.74f,1.76f,.057f,.061f);
+                        Rush(1420,275,.84f,.94f,.074f,.062f);
+                        Hiss(3200,220,.81f,.77f,.05f,.034f);
+                        Foam(.047f,.564f,138,1.17f);
+                        for (int i=0;i<9;i++)
                         {
-                            float at=i*.033f;
-                            Tone(890+Noise()*264,213,.092f,.43f,at,.002f);
-                            Hiss(3810,2540,.053f,.59f,at+.008f,.0018f);
+                            float f=143+86*(1+Noise());
+                            Tone(f,f*1.52f,.115f,.28f,.313f+i*.078f+Noise()*.031f);
                         }
-                        Glug(4,.158f,270,.27f); break;
+                        break;
+                    case "punch":
+                        // A spring-loaded glove with a leather snap.
+                        Knock(272,.68f); Rush(437,2298,.093f,.76f,0,.029f);
+                        Thump(1.18f,.049f); Crack(.048f,.79f);
+                        Rush(312,174,.17f,1.22f,.059f,.002f);
+                        Clack(.146f,.21f);
+                        break;
+                    case "claws":
+                        Hiss(1640,3120,.132f,.46f,0,.026f);
+                        Clack(.018f,.91f); Clack(.135f,1.12f);
+                        Rush(2060,1820,.174f,.39f,.024f,.002f,.12f);
+                        Rush(1360,1210,.247f,.43f,.143f,.002f,.092f);
+                        Thump(.86f,.145f); Knock(320,.39f,.19f);
+                        break;
+                    case "urchin":
+                        Rush(560,2140,.47f,.64f,0,.043f);
+                        Thump(.63f,.027f);
+                        for (int i=0;i<8;i++)
+                        {
+                            float a=i*.029f+((i&1)==0?.003f:-.006f);
+                            Rush(1190+Noise()*525,601,.118f,.33f,a,.0016f,.11f);
+                            Hiss(3970,1490,.049f,.62f,a+.008f,.0013f);
+                        }
+                        Foam(.148f,.278f,42,.91f);
+                        break;
                     case "cheese":
-                        // Short pneumatic splat with a mechanical return.
-                        Tone(600,116,.099f,.82f,0,.002f);
-                        Hiss(3280,670,.089f,.93f,0,.001f);
-                        Tone(147,67,.119f,.59f,.005f);
-                        Knock(370,.32f,.081f); break;
+                        // Pressure valve, wet shot, mechanical return.
+                        Hiss(4130,704,.065f,.88f,0,.00085f);
+                        Tone(311,142,.066f,.57f,.002f,.0015f);
+                        Thump(.68f,.002f); Rush(898,321,.118f,.84f,.004f,.003f);
+                        Foam(.008f,.067f,26,.96f); Knock(369,.43f,.091f);
+                        break;
                     case "crate":
-                        Thump(.69f); Clack(.007f,.88f);
-                        Knock(416,.85f,.052f); Knock(237,.65f,.09f);
-                        Hiss(2720,487,.218f,.78f,.06f);
-                        Tone(402,714,.151f,.31f,.085f); break;
+                        Thump(.63f); Crack(.001f,.71f); Clack(.021f,.72f);
+                        Knock(416,.63f,.062f); Knock(237,.54f,.099f);
+                        Hiss(2720,487,.218f,.74f,.06f);
+                        Chime(1243,.18f,.111f,.155f);
+                        break;
                     case "swap":
-                        Clack(0,.59f); Knock(498,.83f,.047f); break;
+                        Clack(0,.57f); Knock(498,.83f,.047f);
+                        Rush(1314,611,.129f,.44f,.022f,.015f);
+                        break;
                     case "boost":
-                        Thump(.74f); Hiss(544,2980,.49f,1.19f,0,.043f);
-                        Hiss(374,121,.31f,1.37f,0,.012f);
-                        Tone(112,274,.326f,.29f,0,.037f); break;
+                        // Pneumatic valve followed by the jet catching.
+                        Clack(.002f,.44f); Rush(2420,897,.137f,.66f,.002f,.012f);
+                        Thump(1.01f,.019f); Rush(187,72,.39f,2.31f,.03f,.022f);
+                        Rush(284,1820,.46f,.69f,.021f,.059f);
+                        Hiss(1070,3760,.353f,.81f,.016f,.081f);
+                        break;
                     case "swirl":
-                        // Water cavitation before the second, wider jet bloom.
-                        Tone(271,73,.17f,.65f,0,.002f);
-                        Glug(7,.004f,324,.147f);
-                        Hiss(542,3730,.46f,1.04f,0,.077f);
-                        Thump(.9f,.054f); Hiss(431,240,.63f,1.56f,.071f,.06f);
-                        Tone(158,496,.53f,.25f,.042f,.076f);
-                        Hiss(3110,539,.612f,.77f,.124f,.073f); break;
+                        // Inward suction, a pressure front, then spreading spray.
+                        Rush(2141,220,.135f,.7f,0,.031f);
+                        Tone(190,81,.121f,.59f,0,.003f);
+                        Foam(.011f,.179f,52,.79f);
+                        Thump(1.26f,.052f); Rush(168,88,.592f,2.62f,.051f,.022f);
+                        Rush(576,1930,.54f,.74f,.058f,.073f);
+                        Hiss(3830,990,.713f,.79f,.068f,.074f);
+                        Foam(.13f,.53f,108,.83f);
+                        break;
                     case "charge":
-                        Hiss(1420,3800,.159f,.58f,0,.041f); Chime(880,.39f,.013f,.205f); break;
+                        Rush(1106,3119,.169f,.46f,0,.037f,.21f);
+                        Clack(.062f,.37f); Chime(1368,.22f,.063f,.12f);
+                        break;
                     case "slipstream":
-                        Hiss(2940,518,.279f,1.14f,0,.034f);
-                        Hiss(605,2080,.25f,.77f,.033f,.026f);
-                        Tone(87,236,.244f,.42f,.011f,.025f); Thump(.7f,.031f); break;
+                        Rush(1700,305,.223f,.91f,0,.04f);
+                        Hiss(434,2890,.22f,.68f,.033f,.04f);
+                        Thump(.89f,.034f); Foam(.04f,.238f,41,.93f);
+                        break;
                     case "jump":
-                        Hiss(2030,443,.294f,1.11f,0,.008f);
-                        Tone(182,618,.22f,.32f,0,.009f);
-                        Glug(3,.023f,364,.106f); Thump(.76f); break;
+                        Thump(.78f); Rush(810,258,.23f,1.15f,.005f,.006f);
+                        Hiss(2040,717,.32f,.75f,0,.012f);
+                        Foam(.004f,.257f,61,.91f);
+                        break;
                     case "dodge":
-                        Hiss(2440,297,.262f,1.36f,0,.036f);
-                        Hiss(377,2890,.176f,.81f,.091f,.052f);
-                        Tone(358,92,.182f,.54f,.032f); break;
+                        Rush(214,1694,.189f,.78f,.002f,.051f);
+                        Rush(1278,184,.26f,.97f,.071f,.008f);
+                        Hiss(2490,611,.25f,.69f,0,.036f);
+                        Thump(.66f,.053f);
+                        break;
                     case "land":
-                        Thump(.85f); Hiss(580,2570,.34f,1.27f,0,.013f);
-                        Hiss(2820,535,.53f,.72f,.07f,.032f);
-                        Glug(5,.063f,389,.162f); break;
+                        Thump(1.02f); Rush(185,111,.34f,1.74f,.004f,.011f);
+                        Rush(379,1113,.282f,1.12f,.009f,.012f);
+                        Rush(1970,459,.47f,.58f,.061f,.054f);
+                        Hiss(3800,1960,.49f,.59f,.047f,.033f);
+                        Foam(.007f,.248f,133,1.03f); Foam(.168f,.498f,104,.83f);
+                        break;
                     case "rail":
-                        Clack(0,.74f); Thump(.51f,.009f);
-                        Hiss(890,3630,.38f,.98f,0,.028f);
-                        Tone(611,874,.30f,.23f,.016f,.003f);
-                        Tone(1675,1544,.204f,.12f,.014f,.002f); break;
+                        Clack(0,.77f); Thump(.71f,.007f);
+                        Hiss(890,3630,.32f,.78f,0,.017f);
+                        Rush(1520,1463,.24f,.29f,.006f,.002f,.073f);
+                        Rush(724,882,.23f,.38f,.011f,.003f,.12f);
+                        Knock(316,.46f,.042f);
+                        break;
                     case "slam":
-                        Tone(151,43,.48f,1.33f); Hiss(716,140,.54f,1.76f);
-                        Hiss(1690,3420,.49f,1.34f,.014f,.053f); Glug(7,.13f,300,.41f); break;
+                        Thump(1.29f); Crack(.009f,.64f);
+                        Rush(273,79,.64f,2.33f,.011f,.022f);
+                        Rush(1062,333,.59f,1.31f,.04f,.066f);
+                        Hiss(1690,3420,.49f,.87f,.014f,.053f);
+                        Foam(.014f,.73f,181,1.21f);
+                        break;
                     case "move":
-                        Hiss(559,1740,.61f,1.17f,0,.1f); Tone(270,974,.37f,.53f,.03f,.05f);
-                        Glug(5,.20f,565,.27f); break;
+                        Rush(482,1670,.43f,.65f,0,.083f);
+                        Knock(381,.57f,.042f); Chime(917,.38f,.15f,.26f);
+                        Foam(.172f,.277f,47,.88f);
+                        break;
                     case "win":
-                        Thump(.82f); Hiss(446,3460,.88f,1.28f,.015f,.107f);
-                        Chime(784,.45f,.055f,.65f); Glug(10,.213f,762,.61f); break;
+                        Thump(.95f); Chime(1344,.34f,.047f,.277f);
+                        Foam(.044f,.39f,91,.93f); Roar(.023f,.97f);
+                        break;
                     case "lose":
-                        Tone(275,82,.72f,.52f,0,.068f); Hiss(1820,202,.83f,1.08f,.029f,.1f);
-                        Glug(4,.36f,246,.39f); break;
+                        Tone(192,67,.32f,.53f,0,.023f);
+                        Rush(518,137,.68f,1.16f,.042f,.079f);
+                        Foam(.103f,.48f,59,.66f);
+                        break;
                     case "hook":
-                        Tone(207,1270,.151f,.62f); Hiss(3290,500,.268f,.76f);
-                        Tone(564,132,.182f,.46f,.141f);
-                        for(int i=0;i<6;i++) Knock(462-i*43,.33f,.097f+i*.032f);
+                        // Rubber pop, tether ratchet, vacuum cup.
+                        Knock(214,.74f); Rush(695,1910,.147f,.71f,.004f,.006f);
+                        for(int i=0;i<6;i++) Knock(521-i*46,.27f,.042f+i*.031f);
+                        Tone(407,181,.077f,.59f,.171f,.001f);
+                        Rush(1410,443,.123f,.83f,.173f,.004f);
+                        Thump(.54f,.179f);
                         break;
                     case "rotor":
-                        for (int i=0;i<11;i++) Hiss(480,2120,.125f,.84f,.088f*i-.003f*i*i,.014f);
-                        Tone(118,354,.69f,.32f,0,.091f); break;
+                        Knock(242,.71f);
+                        for (int i=0;i<19;i++)
+                        {
+                            float a=.106f*i-.0027f*i*i;
+                            Rush(540,1380,.088f,.64f,a,.008f);
+                            Hiss(2340,781,.081f,.42f,a+.014f,.018f);
+                        }
+                        Rush(175,311,1.23f,1.26f,.011f,.095f,.22f);
+                        break;
                     case "danger":
-                        Tone(386,196,.37f,.6f,0,.027f); Hiss(317,1230,.45f,1.04f,0,.064f); break;
+                        Tone(351,204,.292f,.4f,0,.043f);
+                        Rush(317,1190,.45f,1.03f,0,.065f);
+                        break;
                 }
-                float peak=.62f;
-                for (int i=0;i<frames;i++) peak=Mathf.Max(peak,Mathf.Abs(pcm[i]));
-                var data=new float[frames];
-                for (int i=0;i<frames;i++)
-                    data[i]=pcm[i]*(.84f/peak)*Mathf.Min(1,(frames-1-i)/(Hz*.005f));
-                return Make(name,data,1);
+                // Retain transient detail while softening the highest peaks.
+                float peak=.62f, dc=0;
+                for(int i=0;i<frames;i++)
+                {
+                    float value=RoundOff(pcm[i]);
+                    dc+=.006f*(value-dc);
+                    pcm[i]=value-dc;
+                    peak=Mathf.Max(peak,Mathf.Abs(pcm[i]));
+                }
+                bool spread=name=="bank" || name=="swirl" || name=="boost" || name=="land" || name=="sink" || name=="win" || name=="slam";
+                int channels=spread?2:1;
+                var data=new float[frames*channels];
+                for(int i=0;i<frames;i++)
+                {
+                    float env=Mathf.Min(1,(frames-1-i)/(Hz*.008f))/peak;
+                    if(!spread){data[i]=pcm[i]*env*.81f;continue;}
+                    // Short reflections in the side channel disappear in mono.
+                    float side=i>=413?.11f*(pcm[i-271]-pcm[i-413]):0;
+                    data[i*2]=Mathf.Clamp((pcm[i]+side)*env*.77f,-.84f,.84f);
+                    data[i*2+1]=Mathf.Clamp((pcm[i]-side)*env*.77f,-.84f,.84f);
+                }
+                return Make(name,data,channels);
+            }
+            static float RoundOff(float v)
+            {
+                float x=Mathf.Abs(v);
+                return x<=.51f?v:(v<0?-1:1)*(.51f+.32f*(x-.51f)/(.32f+x-.51f));
             }
 
             static readonly string[] Names={
@@ -1025,33 +1168,16 @@ namespace Regatta
             }
             public AudioClip Loop(int layer)
             {
-                // Two pressure pulses per crank turn. The asymmetric second
-                // pulse leaves some low-end torque audible on small speakers.
-                if (layer==0)
-                {
-                    var data=new float[Hz*2];
-                    float air=0;
-                    for (int i=0;i<data.Length;i++)
-                    {
-                        float t=i/(float)Hz;
-                        float crank=t*48+.048f*Sin(t*4)+.023f*Sin(t*11.5f);
-                        float ignition=crank*2+.038f*Sin(crank);
-                        float gate=.81f+.13f*Sin(crank+.025f)+.06f*Sin(t*6.5f);
-                        float body=.41f*Sin(ignition)+.20f*Sin(ignition*2+.09f)
-                            +.14f*Sin(ignition*3+.13f)+.11f*Sin(crank);
-                        air+=.25f*(Noise()-air);
-                        float rasp=(.13f*Sin(ignition*5)+.06f*Sin(ignition*7)+air*.54f)
-                            *(.5f+.5f*Sin(ignition+.049f));
-                        data[i]=Mathf.Clamp(gate*(body+rasp),-.86f,.86f);
-                    }
-                    return MotorLoop(Names[layer],data);
-                }
-                int channels=layer==7||layer==2||layer==6 ? 2:1;
-                int length=layer==7 ? Hz*6:Hz*2, overlap=Hz/8;
+                // Build one crossfaded cycle per layer. Wide layers use
+                // independent turbulence on each side and a common pulse.
+                int channels=layer==2||layer==4||layer==5||layer==6||layer==7 ? 2:1;
+                int length=layer==7?Hz*6:Hz*2, overlap=Hz/8;
                 var samples=new float[channels*length];
                 for (int ch=0;ch<channels;ch++)
                 {
-                    float low=0,slow=0,deep=0,swell=0;
+                    float low=0,slow=0,deep=0,swell=0,rumble=0;
+                    float shell=0,ring=0,droplet=0,grain=0,pop=0,rate=0;
+                    float piston=0, stroke=1, jitter=0, pulse=0;
                     for (int i=0;i<length+overlap;i++)
                     {
                         float t=i/(float)Hz;
@@ -1060,45 +1186,106 @@ namespace Regatta
                         slow+=.149f*(low-slow);
                         deep+=.061f*(slow-deep);
                         swell+=.014f*(deep-swell);
+                        rumble+=.0037f*(swell-rumble);
                         float breeze=.71f+.18f*Sin(t*(ch==0?.646f:.47f)+ch*.24f)+.11f*Sin(t*1.57f);
                         float bass=deep-swell, mid=slow-deep, top=low-slow;
+                        float sub=swell-rumble;
                         float signal;
                         switch(layer)
                         {
+                            case 0:
+                            {
+                                // Uneven firing intervals and load scatter.
+                                // Each exhaust pulse falls in pitch as the
+                                // cylinder empties into the resonance chamber.
+                                piston+=(78f/Hz)*(1+.025f*Sin(t*9.5f)+.012f*Sin(t*2.61f));
+                                if(piston>=1)
+                                {
+                                    piston-=1;
+                                    stroke=-stroke;
+                                    jitter=Noise()*.036f+stroke*.065f;
+                                    pulse=.87f+stroke*.085f+Noise()*.13f;
+                                }
+                                float u=piston+jitter;
+                                float valve=Mathf.Max(0,1-piston*2.23f);
+                                float front=valve*valve*pulse;
+                                float pistonNote=Sin(u+.093f*Sin(u));
+                                float pipe=.205f*pistonNote+.087f*Sin(u*2+.123f)+.068f*Sin(u*3+.29f);
+                                float crackle=(1.63f*mid+.77f*top+.27f*Sin(u*6+.18f))*front;
+                                float exhaust=(1.02f*bass+2.32f*sub)*(.57f+.68f*front);
+                                signal=(pipe*pulse+crackle+exhaust)*1.35f;
+                                break;
+                            }
                             case 1:
-                                float blade=t*143+.069f*Sin(t*13);
-                                float chop=.53f+.33f*Sin(blade)+.14f*Sin(blade*2);
-                                signal=(1.39f*mid+.43f*top+.22f*Sin(blade*2+.039f*Sin(t*17)))*chop;
+                            {
+                                // A loaded turbine draws air in uneven cuts.
+                                float blade=t*126+.091f*Sin(t*9.85f)+.035f*Sin(t*13);
+                                float chop=.62f+.34f*Sin(blade)+.14f*Sin(blade*2+.17f);
+                                signal=(1.47f*mid+.45f*top+1.12f*bass+.083f*Sin(blade*2))*chop;
                                 break;
+                            }
                             case 2:
-                                float foam=.74f+.19f*Sin(t*10.44f+ch*.37f)+.07f*Sin(t*18.8f);
-                                signal=(bass*1.43f+mid*1.24f+top*.37f)*foam*breeze;
-                                break;
                             case 3:
-                                signal=(.86f*top+.72f*mid+.46f*bass)*(.78f+.22f*Sin(t*21+.16f*Sin(t*4)));
+                            case 7:
+                            {
+                                // Droplets on the hull and air pockets in the
+                                // wash. Size and time vary across channels.
+                                if(n>(layer==7?.9989f:.9938f))
+                                {
+                                    grain=.72f+.28f*Noise();
+                                    rate=.017f+.085f*(.5f+.5f*Noise());
+                                    pop=0;
+                                }
+                                pop+=rate;
+                                droplet=grain*(.28f*Sin(pop)+.55f*top+.61f*mid);
+                                grain*=layer==7?.995f:.989f;
+                                rate=Mathf.Min(.157f,rate*1.00031f);
+                                if(layer==7)
+                                {
+                                    float surf=Mathf.Max(0,Sin(t*.31f+ch*.093f));
+                                    signal=(1.61f*bass+(.47f+.52f*surf)*mid+.16f*surf*top+2.05f*sub)*breeze+.25f*droplet;
+                                }
+                                else if(layer==2)
+                                {
+                                    float foam=.69f+.21f*Sin(t*7.44f+ch*.21f)+.11f*Sin(t*18.67f);
+                                    signal=(bass*1.61f+mid*1.13f+top*.43f+1.32f*sub)*foam*breeze+.68f*droplet;
+                                }
+                                else
+                                {
+                                    signal=(.66f*top+.71f*mid+1.05f*bass)*(.7f+.23f*Sin(t*18+.19f*Sin(t*4)))+.68f*droplet;
+                                }
                                 break;
+                            }
                             case 4:
-                                float spool=t*268+.23f*Sin(t*5.4f);
-                                signal=(1.68f*bass+1.13f*mid+.26f*top)*(.86f+.14f*Sin(t*47))
-                                    +.10f*Sin(spool)+.055f*Sin(spool*2.017f);
+                            {
+                                float spool=t*277+.23f*Sin(t*5.4f);
+                                float flutter=.87f+.11f*Sin(t*44)+.085f*Sin(t*6.42f);
+                                signal=(3.36f*sub+1.59f*bass+.91f*mid+.25f*top)*flutter
+                                    +.064f*Sin(spool)+.027f*Sin(spool*2.017f);
                                 break;
+                            }
                             case 5:
-                                // Wheel buzz, metallic squeal, then a soft
-                                // clunk at every rail joint, all speed-linked.
-                                float train=t*12;
-                                float joint=Mathf.Max(0,1-(train-(int)train)*7);
-                                float rattle=.65f+.19f*Sin(t*96)+.16f*Sin(t*23);
-                                signal=(.52f*top+.77f*mid+.14f*Sin(t*392+.044f*Sin(t*37))
-                                    +.067f*Sin(t*1016+.1f*Sin(t*8)))*rattle
-                                    +joint*joint*(.43f*Sin(t*180)+.70f*top);
+                            {
+                                // Every rail joint drives the wheel and excites
+                                // a narrow steel resonance. No continuous note.
+                                float train=t*9.5f;
+                                float u=train-(int)train;
+                                float joint=Mathf.Max(0,1-u*5.6f);
+                                float nip=Mathf.Max(0,1-Mathf.Abs(u-.27f)*22);
+                                float rattle=.66f+.21f*Sin(t*68)+.12f*Sin(t*20);
+                                float k=.31f+.107f*Sin(t*2.32f+ch*.071f);
+                                shell+=k*ring;
+                                ring+=k*(.092f*n-shell-.073f*ring);
+                                signal=(.54f*top+.72f*mid+ring+.48f*bass)*rattle
+                                    +joint*joint*(.52f*Sin(t*171)+.66f*top+.76f*mid)
+                                    +nip*(.5f*ring+.38f*top);
                                 break;
-                            case 6: signal=(2.14f*bass+.43f*mid+.104f*top)*breeze; break;
+                            }
                             default:
-                                float surf=Mathf.Max(0,Sin(t*.31f+ch*.093f));
-                                signal=(1.74f*bass+(.47f+.52f*surf)*mid+.16f*surf*top)*breeze;
+                                signal=(3.01f*sub+1.81f*bass+.44f*mid+.144f*top)*breeze;
                                 break;
                         }
-                        signal=Mathf.Clamp(signal,-.84f,.84f);
+                        signal=RoundOff(signal);
                         if (i<length) samples[i*channels+ch]=signal;
                         else
                         {
