@@ -1,6 +1,6 @@
 # Pie-Rat · Hot Pie
 
-**[Play Hot Pie](https://camluck.github.io/pierat-play/hot-pie/)** · [All five games](https://github.com/camluck/pierat#variant-gallery) · [Original 07](https://camluck.github.io/pierat-play/?v=07)
+**[Play Hot Pie](https://camluck.github.io/pierat-play/hot-pie/)** · [Start muted](https://camluck.github.io/pierat-play/hot-pie/?mute=1) · [All five games](https://github.com/camluck/pierat#variant-gallery) · [Original 07](https://camluck.github.io/pierat-play/?v=07)
 
 Four boats. Two minutes. The fish is moving, your pies are on fire and the other guy wants them back.
 

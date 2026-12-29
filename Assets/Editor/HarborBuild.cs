@@ -135,7 +135,7 @@ public static class HarborBuild
         Directory.CreateDirectory(output);
         var start = new System.Diagnostics.ProcessStartInfo {
             FileName = Path.Combine(app, "Contents/MacOS/" + PlayerSettings.productName),
-            Arguments = "-batchmode -hotpie-test -hotpie-capture -screen-width 1440 -screen-height 810 " +
+            Arguments = "-batchmode -noaudio -hotpie-test -hotpie-capture -screen-width 1440 -screen-height 810 " +
                 "-trial-output \"" + output + "\" -logFile \"" + Path.Combine(output,"player.log") + "\"",
             UseShellExecute = false
         };

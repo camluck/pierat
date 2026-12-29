@@ -36,6 +36,7 @@ namespace Regatta
         public bool practice=>mode==3;
         public bool solo=>rush||practice;
         public bool muted,hints=true;
+        bool sessionMute;
         public float sensitivity=>handling==0?.79f:handling==1?1:1.19f;
         public Vector3 goal=>zones[zone];
         public Vector3 next=>zones[future];
@@ -60,7 +61,13 @@ namespace Regatta
             QualitySettings.vSyncCount=1;Application.targetFrameRate=120;Application.runInBackground=true;
             QualitySettings.antiAliasing=4;
 #endif
-            muted=PlayerPrefs.GetInt("Mute",0)==1;handling=PlayerPrefs.GetInt("Rudder",1);
+            // A quiet preview must not overwrite this device's audio preferences.
+#if UNITY_WEBGL && !UNITY_EDITOR
+            string source=(Application.absoluteURL??"").Split('#')[0];
+            int mark=source.IndexOf('?');
+            sessionMute=mark>=0 && System.Array.IndexOf(source.Substring(mark+1).Split('&'),"mute=1")>=0;
+#endif
+            muted=sessionMute||PlayerPrefs.GetInt("Mute",0)==1;handling=PlayerPrefs.GetInt("Rudder",1);
             hints=PlayerPrefs.GetInt("Coach",1)!=0;
             foyer=new GameObject("Front desk");var c=foyer.AddComponent<Camera>();c.clearFlags=CameraClearFlags.SolidColor;c.cullingMask=0;c.backgroundColor=new Color(.028f,.06f,.14f);foyer.AddComponent<AudioListener>();
             sound=gameObject.AddComponent<Soundtrack>();sound.Init(this);
@@ -68,7 +75,8 @@ namespace Regatta
         }
         public void Save(){
             sound.Apply();
-            PlayerPrefs.SetInt("Mute",muted?1:0);PlayerPrefs.SetInt("Rudder",handling);PlayerPrefs.SetInt("Coach",hints?1:0);PlayerPrefs.Save();
+            if(!sessionMute)PlayerPrefs.SetInt("Mute",muted?1:0);
+            PlayerPrefs.SetInt("Rudder",handling);PlayerPrefs.SetInt("Coach",hints?1:0);PlayerPrefs.Save();
         }
         public void SetPage(Page p){
             page=p;Time.timeScale=p==Page.Run?1:0;

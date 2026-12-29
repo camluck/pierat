@@ -24,6 +24,7 @@ namespace Regatta
             if(!Flag("-hotpie-test"))return;
             var game=FindAnyObjectByType<RaceDirector>();
             if(!game){Debug.LogError("No RaceDirector");Application.Quit(2);return;}
+            AudioListener.volume=0;AudioListener.pause=true;game.muted=true;game.sound.Apply();
             var trial=game.gameObject.AddComponent<HotPieTrial>();
             trial.g=game;
             trial.StartCoroutine(trial.Run());
@@ -202,6 +203,12 @@ namespace Regatta
             Check("solo rush retains single-value delivery",!g.hotPie&&a.score==3&&a.cargo==0);
             StartRound(2);
             Check("circuit keeps its gates",!g.hotPie&&g.race&&g.course.arches[0]);
+            g.Home();yield return null;
+            StartRound(0,4);
+            for(int i=0;i<4;i++)g.boats[i].score=i==1?33:36;
+            bool shared=Deck.PlaceFor(g.boats,g.boats[3],out int row)==1&&row==2;
+            Check("shared first place, distinct rows, next place fourth",shared&&Deck.PlaceFor(g.boats,g.boats[1],out row)==4&&row==3);
+            Check("clock ignores fractional tick after horn",Deck.Elapsed(120.004f)=="2:00"&&Deck.Elapsed(90.007f)=="1:30");
             g.Home();yield return null;
             Check("no exceptions",exceptions==0);
             Record($"RESULT {checks-failures}/{checks} passed, {failures} failed");
