@@ -64,6 +64,8 @@ namespace Regatta
         int visible=-1;
         RaceDirector g;
         Handling t;
+        ElasticSkiff elastic;
+        public void Smack(int kind,Vector3 kick)=>elastic?.Hit(kind,kick,g.time);
         float kick,grace,freeFall,buffer,lastWet,jetDelay,flip,control,railLock,railDir,spin,shakeGuard,roundTrip;
         Vector3 axle,shoreNormal;
         // Sampled before contact resolution. The reported transform has already bounced by the callback.
@@ -99,6 +101,7 @@ namespace Regatta
                 tools[i]=RegattaArt.Make("weapon"+i,transform,g.look.Solid);tools[i].SetActive(false);
                 tray[i]=RegattaArt.Make("cargo"+(i+1),transform,g.look.Solid);tray[i].SetActive(false);
             }
+            if(g.broadside)elastic=new ElasticSkiff(this,tools,tray,g.look.Solid);
             cord=new GameObject("Reel").AddComponent<LineRenderer>();cord.transform.SetParent(transform,false);
             cord.sharedMaterial=g.look.Foam;cord.positionCount=3;cord.widthMultiplier=.1f;cord.startColor=cord.endColor=new Color(1,.63f,.03f,1);cord.enabled=false;
             if(id>=g.humans)bot=new Bot();
@@ -108,7 +111,11 @@ namespace Regatta
         }
         public void Spawn(bool revive=true){
             Vector3 start=starts[id],dir=Dir((new float[]{0,-2,2,26,-26,180,180,180})[id]);
-            if(g.race){
+            if(g.broadside){
+                dir=Dir(360f*id/g.boats.Length);
+                start=-dir*(revive?32:23);
+                elastic.Reset();
+            }else if(g.race){
                 start=gates[passed%9];dir=(gates[nextGate]-start).normalized;
                 if(!revive)start+=Vector3.Cross(Vector3.up,dir)*(id%3==0?0:id%3==1?-4.6f:4.6f)-dir*(id/3*5.2f);
             }
@@ -118,6 +125,7 @@ namespace Regatta
             grindMetres=0;grindStart=-10;
             insideJet=-1;currentTime=0;currents=0;System.Array.Clear(readyJet,0,readyJet.Length);
             guard=revive?1.5f:g.race?1.3f:0;hp=100;fuel=100;bleed=cargo=rail=0;dead=active=reel=spin=contact=shock=flash=charge=0;
+            if(g.broadside)cargo=revive?1:2;
             jetDelay=freeFall=flip=grace=buffer=railLock=control=roundTrip=impact=kick=0;canDodge=wet=snap=true;
             slide=boost=launched=false;hooked=null;
             peel=peelSide=shoreTime=skid=glide=release=jolt=waterGrace=shakeGuard=0;
@@ -125,7 +133,7 @@ namespace Regatta
             for(int i=0;i<6;i++){ready[i]=0;tray[i].SetActive(false);}visible=0;
         }
         public void Down(){
-            dead=t.sinkDelay;rb.linearVelocity=rb.angularVelocity=Vector3.zero;rb.detectCollisions=false;rb.isKinematic=true;
+            dead=g.broadside?1.15f:t.sinkDelay;rb.linearVelocity=rb.angularVelocity=Vector3.zero;rb.detectCollisions=false;rb.isKinematic=true;
             rig.SetActive(false);tools[weapon].SetActive(false);foreach(var x in tray)x.SetActive(false);cord.enabled=false;
             currentTime=0;jetDelay=active=0;reel=0;boost=slide=false;
         }
@@ -142,13 +150,21 @@ namespace Regatta
         public void Paint(){
             bool alive=dead<=0;
             g.fx.Drive(id,speed,boost,slide,!wet,alive,rail!=0);
+            elastic?.Burst(g.time);
             if(!alive)return;
             if(cargo!=visible){if(visible>0)tray[visible-1].SetActive(false);if(cargo>0)tray[cargo-1].SetActive(true);visible=cargo;}
             RegattaArt.PoseBoat(rig,g.time,cmd.turn,speed,boost);
-            RegattaArt.PoseWeapon(tools[weapon],g.time,Max(kick,active>0?1:0));
+            float strike=Max(kick,active>0?1:0);
+            if(elastic!=null){
+                if(weapon==0)strike=SmoothStep(0,1,kick/.46f);
+                if(weapon==2||weapon==4)strike=SmoothStep(0,1,active/.14f);
+                if(weapon==3)strike=SmoothStep(0,1,active/.12f)*(.85f+.15f*Cos((.48f-active)*34));
+            }
+            RegattaArt.PoseWeapon(tools[weapon],g.time,strike);
+            elastic?.Pose(g.time,strike);
             cord.enabled=reel>0;
             if(cord.enabled){
-                var a=transform.TransformPoint(new Vector3(-1.33f,1.14f,1.26f));
+                var a=tools[weapon].transform.TransformPoint(new Vector3(-1.33f,1.14f,1.26f));
                 cord.SetPosition(0,a);cord.SetPosition(1,(a+hook)*.5f+Vector3.down*.21f);cord.SetPosition(2,hook);
             }
         }
@@ -276,6 +292,7 @@ namespace Regatta
                 }
             }
             float rudder=steer*t.yaw*Lerp(1,.51f,Clamp01(speed/t.limit))*(slide?1.58f:1);
+            if(g.broadside && wet)rudder*=1.15f;
             // Grip is a force with a finite recovery time. A slide, landing or
             // impact should trace an arc before the keel bites again.
             float lockout=SmoothStep(0,1,Clamp01(control/t.impactRecovery));

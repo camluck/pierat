@@ -27,7 +27,8 @@ namespace Regatta {
                     if(it.kind<0)Plate(x+it.p.x*unit,y-it.p.z*unit,3,3,C(255,237,152,204),1.5f);
                     else Plate(x+it.p.x*unit,y-it.p.z*unit,4,4,C(225,150,255),1,45);
                 }
-                if(g.move<6)Plate(x+g.next.x*unit,y-g.next.z*unit,11,11,ice,6);
+                if(g.broadside)Plate(x,y,12,12,g.blowIn<2.25f?alarm:ice,6);
+                else if(g.move<6)Plate(x+g.next.x*unit,y-g.next.z*unit,11,11,ice,6);
             }else foreach(var v in Course.gates)Plate(x+v.x*unit,y-v.z*unit,6,6,ice,1,45);
             foreach(var jet in g.jets)Mark("current",x+jet.x*unit,y-jet.y*unit,jet.w>0?14:9,aqua);
             var p=g.Target(pilot);float d=15+2*Sin(g.time*6);
@@ -71,17 +72,18 @@ namespace Regatta {
             Cut(mid,44,166,69,smoke);
             string clock=g.race?Clock(g.time):g.practice?"FREE PLAY":Clock(g.left);
             Label(clock,mid,33,g.practice?28:39,urgent?alarm:frost);
-            Tag(g.race?"LAP  "+Min(2,1+b.passed/9)+" / 2":g.practice?"TRAINING":"FISH MOVES   "+CeilToInt(g.move)+"s",mid,62,14,g.move<=6?ice:aqua);
+            Tag(g.broadside?"BROADSIDE":g.race?"LAP  "+Min(2,1+b.passed/9)+" / 2":g.practice?"TRAINING":"FISH MOVES   "+CeilToInt(g.move)+"s",mid,62,14,g.move<=6?ice:aqua);
             int position=1,lead=0,peers=0;
             foreach(var o in g.boats){if(o.score>b.score)position++;if(o.score==b.score)peers++;lead=Max(lead,o.score);}
             float x=w-160;
             Plate(x,56,260,62,scan,6);
-            Left(g.race?"GATES":"SERVED",x-111,56,15,dim);
+            Left(g.broadside?"PTS":g.race?"GATES":"SERVED",x-111,56,15,dim);
             Label(g.race?b.passed%9+" / 9":g.rush?b.score+" / 25":""+b.score,x-12,53,32,frost);
             Plate(x+33,56,1,32,thin,0);
             string stat=g.race?"P"+position+" / "+g.boats.Length:g.solo?"BEST  "+b.best:peers>1&&position==1?"TIED":position==1?"LEAD":"TOP  "+lead;
             Tag(stat,x+80,56,15,acid);
-            if(!g.race){
+            if(g.broadside)Magazine(b,x);
+            else if(!g.race){
                 Plate(x,109,260,38,scan,6);
                 Left("PIES   "+b.cargo+"/6",x-111,109,15,frost);
                 for(int i=0;i<6;i++)Cut(x-18+i*23,109,19,13,i<b.cargo?gold:ghost);
@@ -123,7 +125,7 @@ namespace Regatta {
                 Hint(i==0?"SPACE":",","Jump",107,75);
                 Hint(i==0?"V":"J","Target",236,31);
             }else if(g.practice||g.time<11){
-                string help=g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
+                string help=g.broadside?"Ride the center ring for +35 boost":g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
                 Plate(mid,y,g.practice?488:328,35,shadow,5);Tag(help,mid,y,16,frost);
             }
         }
@@ -141,7 +143,7 @@ namespace Regatta {
                 bool warn=closing>4&&gap<closing*1.08f&&g.page==Page.Run&&b.rail==0;
                 HeadingBar(b,w,h,warn);
                 occupied=0;
-                if(g.page!=Page.Grid&&g.time>.65f&&b.dead<=0){
+                if(!g.broadside&&g.page!=Page.Grid&&g.time>.65f&&b.dead<=0){
                     Beacon(b,cam,g.Target(b),w,h,false);if(!g.race&&g.move<=6)Beacon(b,cam,g.next,w,h,true);
                 }
                 foreach(var o in g.boats){
@@ -154,6 +156,12 @@ namespace Regatta {
                     bool hide=false;for(int j=0;j<occupied;j++)if(box.Overlaps(tags[j])){hide=true;break;}
                     if(hide||Physics.Linecast(cam.transform.position,o.p+Vector3.up*3,1<<terrain))continue;
                     tags[occupied++]=box;
+                    if(g.broadside){
+                        Plate(x,y,98,29,shadow,4);
+                        Tag(o.nick,x,y-3,14,o.guard>.22f?ice:frost);
+                        Bar(x,y+9,84,3,o.hp*.01f,o.color,1);
+                        continue;
+                    }
                     Plate(x,y,99,27,shadow,4);Tag(o.nick,x-12,y,14,o.color);Tag(""+(g.race?o.passed:o.cargo),x+32,y,14,frost);
                 }
                 Gear(b,w,h,i);
@@ -161,7 +169,7 @@ namespace Regatta {
                 if(g.page==Page.Grid){
                     float y=split?h*.329f:h*.285f;
                     Pop(g.practice?"FREE PLAY":""+Max(1,CeilToInt(g.countdown)),center,y,g.practice?51:92,Color.white);
-                    string objective=g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
+                    string objective=g.broadside?"Deal damage   /   Sink +25   /   Air +10":g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
                     Cut(center,ny,385,47,smoke);Tag(objective,center,ny,19,frost);
                 }else if(b.dead>0)Pop("BACK IN "+CeilToInt(b.dead),center,h*.318f,52,alarm);
                 else if(g.time<.65f)Pop("GO",center,h*.31f,78,acid);
@@ -183,6 +191,7 @@ namespace Regatta {
                     Cut(center,ny,Clamp(b.notice.Length*11+57,191,383),42,smoke);
                     Tag(b.notice,center,ny,19,b.shock>.1f?alarm:acid);
                 }
+                if(g.broadside&&g.page==Page.Run)Fight(b,cam,w,h);
                 Hints(i,b,center,h);
                 if(b.shock>0){
                     Plate(center,4,w,9,new Color(1,.12f,.1f,b.shock),0);Plate(center,h-4,w,9,new Color(1,.12f,.1f,b.shock),0);

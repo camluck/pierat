@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#071320">
-  <title>Pie-Rat Bomb Brigade</title>
+  <title>Pie-Rat Broadside</title>
   <link rel="icon" type="image/png" href="rat.png">
   <style>
     * { box-sizing:border-box }
@@ -50,11 +50,11 @@
 </head>
 <body>
 <main>
-  <section id="stage" aria-label="Pie-Rat Bomb Brigade">
-    <canvas id="unity-canvas" width="960" height="600" tabindex="0" aria-label="Pie-Rat Bomb Brigade. Enter starts a match."></canvas>
+  <section id="stage" aria-label="Pie-Rat Broadside">
+    <canvas id="unity-canvas" width="960" height="600" tabindex="0" aria-label="Pie-Rat Broadside. Enter starts a match."></canvas>
     <div id="loader">
       <h1>PIE-RAT</h1>
-      <div class="sub">BOMB BRIGADE</div>
+      <div class="sub">BROADSIDE</div>
       <progress max="100" value="0" aria-label="Loading game"></progress>
       <div id="status" role="status">Loading game</div>
       <a id="retry" href="" hidden>Try again</a>
@@ -65,7 +65,7 @@
     <div class="keys">
       <span><kbd>W A S D</kbd>Drive</span><span><kbd>Shift</kbd>Boost</span>
       <span><kbd>Space</kbd>Jump</span><span class="extra"><kbd>E</kbd>Slide</span>
-      <span><kbd>F</kbd>Fire</span><span class="extra"><kbd>Q</kbd>Swap</span>
+      <span><kbd>F</kbd>Fire</span><span class="extra"><kbd>Q</kbd>Swap</span><span><kbd>R</kbd>Pie</span>
       <span class="extra"><kbd>P</kbd>Pause</span><span class="extra"><kbd>T</kbd>Next track</span>
     </div>
     <span class="mobile">Play with a keyboard or gamepad</span>
@@ -76,7 +76,7 @@
     </button>
   </footer>
 </main>
-<script src="Build/42bb24221f30adb189655e2b60e38573.loader.js"></script>
+<script src="Build/8081bd9c130db6e6fa6bdd4795bf8daf.loader.js"></script>
 <script>
   const canvas = document.getElementById('unity-canvas');
   const stage = document.getElementById('stage');
@@ -121,13 +121,13 @@
     }
     const game = await createUnityInstance(canvas,{
       arguments: [],
-      dataUrl: "Build/45a158d3cf3f189ea877d01a14770d50.data.unityweb",
+      dataUrl: "Build/f4758fa277aed63918132e1ca8eb0235.data.unityweb",
       frameworkUrl: "Build/2e78eee2f6b96c9a5b326728b0de6b15.framework.js.unityweb",
-      codeUrl: "Build/a91c8888612875a2fc7799f91049959e.wasm.unityweb",
+      codeUrl: "Build/a87af571aac987b185a6a42c03645a45.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Saltwater Arcade",
-      productName: "Pie-Rat Bomb Brigade",
-      productVersion: "0.7.0",
+      productName: "Pie-Rat Broadside",
+      productVersion: "0.8.0",
       devicePixelRatio: pixelRatio(),
       showBanner(message,type) {
         if(type==='error') {

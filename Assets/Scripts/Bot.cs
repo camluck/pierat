@@ -18,6 +18,8 @@ namespace Regatta
         float decide, reverse, stalled, switchDelay, triggerDelay, jumpDelay;
         float lane, escapeTurn, preferredSide, aimError;
         float burstUntil, nextBurst, nextHunt, chaseUntil;
+        float peelUntil, nextPie;
+        Vector3 peelPoint;
         Skiff quarry;
         int previousGate=-1, previousLoad=-1, obstruction=-1;
         bool banking, tightTurn;
@@ -96,6 +98,116 @@ namespace Regatta
             return true;
         }
 
+        // A pass has three beats: pick a lane, cross a rival's bow, then
+        // break clear. Give the other skipper a chance to turn and retaliate.
+        void PickPass(Skiff b,RaceDirector g)
+        {
+            if(g.time<peelUntil){destination=peelPoint;return;}
+            if(!quarry || quarry.dead>0 || quarry.guard>0 || g.time>=chaseUntil) {
+                float best=float.PositiveInfinity;
+                int lead=0;
+                foreach(var rival in g.boats)lead=Max(lead,rival.score);
+                quarry=null;
+                foreach(var rival in g.boats) {
+                    if(rival==b || rival.dead>0 || rival.guard>0)continue;
+                    int hunters=0;
+                    foreach(var boat in g.boats) {
+                        if(boat==b || boat.dead>0 || boat.bot==null)continue;
+                        if(boat.bot.quarry==rival && boat.bot.chaseUntil>g.time)hunters++;
+                    }
+                    // A free rival usually beats even a nearby, marked leader.
+                    float cost=Cost(b,rival.p)+hunters*54f+Sample()*6f;
+                    if(lead>0 && rival.score==lead)cost-=b.id%3==0?16:8;
+                    if(g.boats.Length>2)cost+=Max(0,Course.Flat(rival.p).magnitude-39f)*.6f;
+                    if(cost<best){best=cost;quarry=rival;}
+                }
+                chaseUntil=g.time+1.7f+Sample()*1.1f;
+            }
+            if(!quarry){destination=Course.Dir(65*b.id)*9;return;}
+            float range=Course.Dist(b.p,quarry.p);
+            // Bold skippers take the launch if they can reach the visible
+            // warning ring. The rest stay on course to catch the landing.
+            if(b.id%2==0 && g.blowIn<RaceDirector.BlowWarning && range>9
+               && Course.Flat(b.p).magnitude<RaceDirector.BlowRadius+g.blowIn*14){
+                destination=Course.Dir(65*b.id)*3;
+                return;
+            }
+            var velocity=Course.Flat(quarry.rb.linearVelocity);
+            // Vary the lead so some boats cut across and others give chase.
+            float leadTime=Clamp(range/(28+5*(b.id%3)),.08f,.58f);
+            destination=Vector3.ClampMagnitude(Course.Flat(quarry.p)+velocity*leadTime,Course.radius-4);
+            if(range<4.8f || (range<9 && b.shock>.45f)){
+                var side=Course.V(b.f.z,-b.f.x)*(b.id%2==0?1:-1);
+                var escape=Course.Flat(b.p)+b.f*15+side*8;
+                peelPoint=Vector3.ClampMagnitude(escape,Max(35,Course.Flat(b.p).magnitude-9));
+                peelUntil=g.time+.47f+.32f*Sample();
+                chaseUntil=0;quarry=null;destination=peelPoint;
+                return;
+            }
+            if(range<18 || b.cargo>0)return;
+            // Restock only on the way through, never abandon a duel for a pie.
+            var path=destination-Course.Flat(b.p);
+            float nearest=Min(23,path.magnitude);
+            var heading=path.normalized;
+            foreach(var item in g.course.items){
+                if(item.due>g.time || (item.kind>=0 && (b.rack&(1<<item.kind))!=0))continue;
+                var offset=item.p-Course.Flat(b.p);
+                float along=Vector3.Dot(offset,heading);
+                if(along<3 || along>nearest || (offset-heading*along).sqrMagnitude>25)continue;
+                nearest=along;destination=item.p;
+            }
+        }
+
+        bool StrikePass(Skiff b,RaceDirector g)
+        {
+            if(triggerDelay>0 || b.active>0 || b.reel>0)return false;
+            // Sample a firing window, not every physics step. Fast crossings
+            // can evade the strike, especially while a tool is being swapped.
+            triggerDelay=.075f+.065f*Sample();
+            float best=float.PositiveInfinity;
+            int tool=-1;
+            foreach(var rival in g.boats){
+                if(rival==b || rival.dead>0 || rival.guard>0)continue;
+                // Leave the opening ramp clear of crossfire for a new player.
+                if(rival.bot==null && g.time<1.35f)continue;
+                var delta=rival.p-b.p;
+                float range=delta.magnitude;
+                if(range>39 || range<.01f)continue;
+                // Long shots stay on the assigned pass. In melee, respond to
+                // whoever actually crossed our bow, including during a break.
+                if(range>9 && rival!=quarry)continue;
+                float dot=Vector3.Dot(delta,b.f)/range;
+                int choice=-1;
+                bool Ready(int w)=>(b.rack&(1<<w))!=0 && b.ready[w]<=g.time;
+                if(range<6.8f && Ready(3) && dot>.03f)choice=3;
+                else if(range<6.4f && Ready(2))choice=2;
+                else if(range<6.7f && Ready(4))choice=4;
+                else if(range<8.6f && Ready(0) && dot>.54f)choice=0;
+                else if(range>9 && dot>.94f && Ready(5))choice=5;
+                else if(range>8 && dot>.95f && b.cargo>0 && nextPie<=g.time)choice=6;
+                else if(range<33 && dot>.945f && Abs(delta.y)<2.8f && Ready(1))choice=1;
+                if(choice<0 || (choice!=6 && choice!=b.weapon && switchDelay>0))continue;
+                float cost=range-(rival==quarry?3:0);
+                if(cost>=best || Physics.Linecast(b.p+Vector3.up,rival.p+Vector3.up,1<<Course.terrain))continue;
+                best=cost;tool=choice;
+            }
+            if(tool<0)return false;
+            if(tool==6){
+                g.Fling(b);
+                nextPie=g.time+1.45f+Sample()*.55f;
+                triggerDelay=.53f;
+                return false;
+            }
+            if(tool!=b.weapon){
+                b.Equip(tool);
+                switchDelay=.69f;
+                triggerDelay=.11f+Sample()*.09f;
+                return false;
+            }
+            triggerDelay=(tool==1?.44f:.76f)+.2f*Sample();
+            return true;
+        }
+
         void Decide(Skiff b, RaceDirector g)
         {
             decide=.137f+.105f*Sample();
@@ -103,6 +215,7 @@ namespace Regatta
             previousLoad=b.cargo;
             previousGate=b.passed;
             banking=false;
+            if(g.broadside){PickPass(b,g);return;}
             if(g.race) {
                 // Cut towards the exit, staying well inside the scoring radius.
                 int i=b.nextGate;
@@ -277,6 +390,7 @@ namespace Regatta
                 random=(uint)(71+b.id*173);
                 lane=((b.id*5)%7-3)*.43f;
                 triggerDelay=.5f;
+                if(g.broadside)nextPie=.84f+.19f*(b.id%5);
             }
             var h=new Helm();
             jumpDelay-=dt;
@@ -305,7 +419,7 @@ namespace Regatta
                 if(h.jump)jumpDelay=1.64f;
                 return h;
             }
-            h.fire=Attack(b,g,ref error);
+            h.fire=g.broadside?StrikePass(b,g):Attack(b,g,ref error);
             h.turn=Clamp(error*(g.race?2.43f:2.12f),-1f,1f);
             bool close=d<12 && !banking;
             float cruise=g.race?.935f+.016f*(b.id%4):.735f+.048f*(b.id%4);
@@ -318,7 +432,7 @@ namespace Regatta
                 h.gas=-.73f;
             // Meter long runs in bursts. Leave enough distance to turn into
             // the gate or collect the pie, with no fuel threshold stuttering.
-            float rollout=g.race ? (tightTurn?32f:23f) : banking?14f:21f;
+            float rollout=g.broadside ? 12f : g.race ? (tightTurn?32f:23f) : banking?14f:21f;
             bool clear=obstruction<0 && !vault && turn<.17f && d>rollout && b.wet;
             if(clear && g.time>=nextBurst && b.fuel>37f+3f*(b.id%4) &&
                (g.race || banking || quarry!=null || b.cargo>=2 || d>45f)) {
@@ -326,7 +440,9 @@ namespace Regatta
                 nextBurst=burstUntil+.87f+.18f*(b.id%3)+.4f*Sample();
             }
             h.boost=clear && g.time<burstUntil && b.fuel>13;
-            if(vault && jumpDelay<=0 && b.wet) {
+            bool evade=g.broadside && b.id%2==1 && g.blowIn<.25f &&
+                       Course.Flat(b.p).sqrMagnitude<RaceDirector.BlowRadius*RaceDirector.BlowRadius;
+            if((vault || evade) && jumpDelay<=0 && b.wet) {
                 h.jump=true;
                 jumpDelay=1.58f;
             }

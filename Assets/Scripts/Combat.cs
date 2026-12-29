@@ -9,7 +9,7 @@ namespace Regatta
     {
         public class Drop { public Transform tr; public int owner; public float born; public Rigidbody body; }
         [System.NonSerialized] public List<Drop> drops=new List<Drop>();
-        class Shot {public Skiff owner;public Rigidbody rb;public float born;}
+        class Shot {public bool aerial;public Skiff owner;public Rigidbody rb;public float born;}
         List<Shot> shots=new List<Shot>();
         readonly float[,] ramAgain=new float[8,8],bladeAgain=new float[8,8];
         void Scatter(Skiff b,int count,Vector3 dir){
@@ -27,7 +27,7 @@ namespace Regatta
             b.cargo-=count;b.lost+=count;
         }
         Vector3 upFan(int i)=>Dir(i*137.5f+time*179);
-        void Hurt(Skiff b,Skiff who,int damage,Vector3 kick,bool physicalContact=false){
+        void Hurt(Skiff b,Skiff who,int damage,Vector3 kick,bool physicalContact=false,int tool=-1,bool aerial=false){
             if(b.guard>0||b.dead>0)return;
             if(!physicalContact){
                 // Spread the hit over the mass centre and the facing side, keeping
@@ -37,13 +37,20 @@ namespace Regatta
                 b.rb.AddForceAtPosition(kick,contactPoint,ForceMode.VelocityChange);
                 b.Knock(kick.normalized,Clamp01(kick.magnitude/16));
             }
+            int credited=Min(b.hp,damage);
             b.hp=Max(0,b.hp-damage);b.shock=1;b.impact=.65f;
             if(who!=null){who.hits++;who.flash=.7f;}
             if(!physicalContact)fx.Pop("hit",b.p+Vector3.up,b.id);
-            b.bleed+=damage;int count=b.hp==0?b.cargo:Min(b.cargo,b.bleed/10);
-            b.bleed%=10;
+            int spillAt=broadside?28:10;
+            b.bleed+=damage;int count=b.hp==0?b.cargo:Min(b.cargo,b.bleed/spillAt);
+            b.bleed%=spillAt;
             if(count>0){Scatter(b,count,Flat(kick).normalized);b.Say("-"+count+"  Spilled!");}
-            if(who!=null)who.Say(b.hp==0?"Sunk "+b.nick+"!":count>0?count+" pies loose!":"Direct hit!",.8f);
+            if(broadside){
+                int kind=physicalContact?6:who==null?7:tool>=0?tool:who.weapon;
+                b.guard=.22f;
+                b.Smack(kind,kick);
+                if(who!=null)Award(who,b,kind,credited,tool==1||tool==8?aerial:who.p.y>=1.5f);
+            }else if(who!=null)who.Say(b.hp==0?"Sunk "+b.nick+"!":count>0?count+" pies loose!":"Direct hit!",.8f);
             if(b.hp==0){
                 if(who!=null)who.sunk++;
                 fx.Pop("sink",b.p,b.id);b.Down();
@@ -86,7 +93,7 @@ namespace Regatta
             Vector3 bow=a.f,top=a.p+Vector3.up;
             Vector3 aim=bow;float best=.886f;Skiff lockOn=null;
             foreach(var b in boats){
-                if(b==a||b.dead>0)continue;
+                if(b==a||b.dead>0||broadside&&b.guard>0)continue;
                 Vector3 offset=b.p-a.p;
                 if(offset.magnitude>46)continue;
                 float dot=Vector3.Dot(bow,offset.normalized);
@@ -105,7 +112,7 @@ namespace Regatta
                 var mr=go.GetComponent<MeshRenderer>();mr.sharedMaterial=look.Solid;
                 var block=new MaterialPropertyBlock();block.SetColor("_Tint",new Color(1,.56f,.015f));mr.SetPropertyBlock(block);
                 var body=go.AddComponent<Rigidbody>();body.useGravity=false;body.linearVelocity=aim*(49+a.speed*.42f);
-                body.angularVelocity=new Vector3(0,3,5);shots.Add(new Shot{owner=a,rb=body,born=time});
+                body.angularVelocity=new Vector3(0,3,5);shots.Add(new Shot{owner=a,aerial=a.p.y>=1.5f,rb=body,born=time});
                 fx.Pop("cheese",top,a.id);a.rb.AddForce(-bow*.68f,ForceMode.VelocityChange);return;
             }
             if(n==5){
@@ -113,7 +120,7 @@ namespace Regatta
                 a.hooked=lockOn;a.reel=.62f;
                 if(lockOn){a.hook=lockOn.p+Vector3.up;Hurt(lockOn,a,10,-bow*3);}
                 else if(Physics.Raycast(top,bow,out var hit,49,1<<terrain)){a.hook=hit.point;}
-                else if(!race&&Vector3.Dot((goal-a.p).normalized,bow)>.9f&&Dist(goal,a.p)<50)a.hook=goal+Vector3.up*3;
+                else if(!race&&!broadside&&Vector3.Dot((goal-a.p).normalized,bow)>.9f&&Dist(goal,a.p)<50)a.hook=goal+Vector3.up*3;
                 else{a.reel=.125f;a.hook=top+bow*6;a.Say("Aim at a boat or island",.78f);}
                 return;
             }
@@ -131,14 +138,14 @@ namespace Regatta
                     if(n==0&&(len>7.55f||dot<.47f)||n==3&&(len>5.65f||dot<-.15f)||n==2&&len>5.1f||n==4&&len>5.75f)continue;
                     if(Physics.Linecast(a.p+Vector3.up,b.p+Vector3.up,1<<terrain))continue;
                     bladeAgain[a.id,b.id]=time+(n==2?.42f:n==4?.26f:2);
-                    Hurt(b,a,n==0?20:n==3?26:n==2?17:10,Flat(diff).normalized*(n==4?1:n==2?10:15)+Vector3.up*(n==4?1:5));
+                    Hurt(b,a,n==0?20:n==3?26:n==2?17:10,Flat(diff).normalized*(n==4?1:n==2?10:broadside&&n==0?21:15)+Vector3.up*(broadside&&n==0?10:n==4?1:5));
                 }
             }
             for(int i=shots.Count-1;i>=0;i--){
                 var s=shots[i];var p=s.rb.position;bool clear=time-s.born>1.22f;
                 if(Physics.SphereCast(p,.46f,s.rb.linearVelocity.normalized,out var h,s.rb.linearVelocity.magnitude*dt+.1f,(1<<terrain)|(1<<hull))){
                     if(h.rigidbody&&h.rigidbody.TryGetComponent<Skiff>(out var other)){
-                        if(other!=s.owner){Hurt(other,s.owner,14,s.rb.linearVelocity.normalized*6+Vector3.up*2);clear=true;}
+                        if(other!=s.owner){Hurt(other,s.owner,14,s.rb.linearVelocity.normalized*6+Vector3.up*2,false,1,s.aerial);clear=true;}
                     }else clear=true;
                 }
                 if(clear){Destroy(s.rb.gameObject);shots.RemoveAt(i);}
@@ -149,7 +156,7 @@ namespace Regatta
                 else d.body.AddForce(Vector3.down*26,ForceMode.Acceleration);
                 bool taken=false;
                 foreach(var b in boats){
-                    if(b.dead>0||b.cargo>=6||d.owner==b.id&&age<1.2f)continue;
+                    if(b.dead>0||b.cargo>=(broadside?3:6)||d.owner==b.id&&age<1.2f)continue;
                     if((p-b.p).sqrMagnitude<9.25f){Collect(b,b.id!=d.owner);taken=true;break;}
                 }
                 if(taken||age>12||Flat(p).magnitude>radius+2){Destroy(d.tr.gameObject);drops.RemoveAt(i);}

@@ -11,7 +11,7 @@ namespace Regatta
         public Handling tune;
         public static string[] crew={"You","Skiff","Pickle","Scamp","Jelly","Miso","Blitz","Toast"};
         public static Color[] livery={new Color32(255,196,25,255),new Color32(74,203,255,255),new Color32(79,235,145,255),new Color32(255,106,57,255),new Color32(250,99,177,255),new Color32(191,151,255,255),new Color32(251,56,70,255),new Color32(255,233,144,255)};
-        public static string[] modes={"Bot Brawl","Solo Rush","Circuit","Free Play"};
+        public static string[] modes={"Bot Brawl","Solo Rush","Circuit","Free Play","Broadside"};
         public Page page;
         public Skiff[] boats;
         public TideLook look;
@@ -31,6 +31,7 @@ namespace Regatta
         [System.NonSerialized] public Course course;
         [System.NonSerialized] public Chase[] views;
         public int mode,size=4,humans=1,crewSize=1,stage,handling=1;
+        public bool broadside=>mode==4;
         public bool race=>mode==2;
         public bool rush=>mode==1;
         public bool practice=>mode==3;
@@ -39,7 +40,7 @@ namespace Regatta
         public float sensitivity=>handling==0?.79f:handling==1?1:1.19f;
         public Vector3 goal=>zones[zone];
         public Vector3 next=>zones[future];
-        public Vector3 Target(Skiff b)=>race?gates[b.nextGate]:goal;
+        public Vector3 Target(Skiff b)=>broadside?Rival(b):race?gates[b.nextGate]:goal;
         public float time,left,move,bite,countdown;
         float dive;
         public int winner=-1;
@@ -50,6 +51,7 @@ namespace Regatta
         Deck ui;
 
         void Awake(){
+            mode=4;size=6;
             if(!tune)tune=ScriptableObject.CreateInstance<Handling>();
             Time.fixedDeltaTime=1f/120;Time.maximumDeltaTime=.09f;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -79,13 +81,13 @@ namespace Regatta
         void OnDestroy(){Time.timeScale=1;Cursor.visible=true;}
         void Release(){
             if(match){sound.End(fx);match.SetActive(false);course.Dispose();Destroy(match);fx=null;}
-            drops.Clear();shots.Clear();System.Array.Clear(ramAgain,0,64);foyer.SetActive(true);
+            drops.Clear();shots.Clear();flights.Clear();System.Array.Clear(ramAgain,0,64);foyer.SetActive(true);
         }
         public void Home(){Release();SetPage(Page.Home);}
         public void StartGame(){
             Release();foyer.SetActive(false);
             time=dive=0;zone=0;future=Random.Range(1,8);move=45;bite=0;winner=-1;
-            left=rush?60:120;countdown=practice?.62f:2.75f;beat=4;
+            left=broadside?90:rush?60:120;countdown=practice?.62f:2.75f;beat=4;
             humans=solo?1:crewSize;
             match=new GameObject(stage==0?"Sunstroke Cay":"Tub Trouble");
             look=match.AddComponent<TideLook>();look.Initialize(stage==1);
@@ -107,6 +109,7 @@ namespace Regatta
                 var b=boats[i]=go.AddComponent<Skiff>();b.Init(this,i);
                 if(i<humans)views[i]=new Chase(match.transform,i,humans);
             }
+            if(broadside)StartBroadside();
             views[0].cam.gameObject.AddComponent<AudioListener>();
             Physics.SyncTransforms();
             SetPage(Page.Grid);
@@ -126,6 +129,7 @@ namespace Regatta
             for(int i=0;i<humans;i++){
                 var b=boats[i];int pad=padCount==1&&humans==2?i-1:i<padCount?i:-1;
                 b.cmd=Helm.Read(i,pad,b.cmd.jump);
+                if(broadside&&page==Page.Run&&(Input.GetKeyDown(i==0?KeyCode.R:KeyCode.K)||(pad>=0&&Input.GetKeyDown((KeyCode)((int)KeyCode.Joystick1Button9+pad*20)))))Fling(b);
                 if(Input.GetKeyDown(i==0?KeyCode.V:KeyCode.J)||(pad>=0&&Input.GetKeyDown((KeyCode)((int)KeyCode.Joystick1Button8+pad*20))))b.lockCam=!b.lockCam;
                 if(i==0)for(int w=0;w<6;w++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+w)))b.Equip(w);
             }
@@ -144,7 +148,7 @@ namespace Regatta
             if(page!=Page.Run)return;
             float dt=Time.fixedDeltaTime;time+=dt;
             if(!race&&!practice){left=Max(0,left-dt);if(left==0){Finish();return;}}
-            if(!race){
+            if(!race&&!broadside){
                 bite=Max(0,bite-dt*2.8f);move-=dt;
                 if(move<=0){
                     zone=future;future=(zone+Random.Range(1,8))%8;move+=45;fx.Pop("move",goal);
@@ -154,22 +158,24 @@ namespace Regatta
             if(testDrive){boats[0].cmd=testInput;testInput.jump=false;}
             for(int j=0;j<jets.Length;j++)if(jets[j].w>0)jets[j].w=Max(0,jets[j].w-dt/.85f);
             foreach(var b in boats)b.Drive(dt);
+            if(broadside){TickUndertow(dt);TickFling(dt);}
             foreach(var item in course.items){
                 if(item.due>time)continue;
                 if(!item.tr.gameObject.activeSelf)item.tr.gameObject.SetActive(true);
                 foreach(var b in boats){
                     if(b.dead>0||b.p.y>5.3f||Dist(item.p,b.p)>3.3f)continue;
                     if(item.kind==-1){
-                        if(b.cargo>=6)continue;
+                        if(b.cargo>=(broadside?3:6))continue;
                         Collect(b,false);
                     }else{
                         b.rack|=1<<item.kind;b.Equip(item.kind);b.Say(Skiff.mounts[item.kind]+"!",1.3f);
                         fx.Pop("crate",item.p,b.id);item.kind=(item.kind+1)%5+1;
                     }
-                    item.tr.gameObject.SetActive(false);item.due=time+(item.kind<0?10:12);break;
+                    item.tr.gameObject.SetActive(false);item.due=time+(broadside?6:item.kind<0?10:12);break;
                 }
             }
             Ordnance(dt);
+            if(broadside)return;
             foreach(var b in boats){
                 if(b.dead>0)continue;
                 if(!race&&b.cargo>0&&Dist(goal,b.p)<range){
@@ -202,7 +208,8 @@ namespace Regatta
         }
         void Collect(Skiff b,bool theft){
             b.cargo++;b.bleed=0;
-            if(theft){b.stolen++;b.Say("Pie stolen!",.72f);}else if(b.cargo==6)b.Say("Full load!",1);
+            if(broadside){if(theft)b.stolen++;if(b.cargo==3)b.Say("Pies loaded",.55f);}
+            else if(theft){b.stolen++;b.Say("Pie stolen!",.72f);}else if(b.cargo==6)b.Say("Full load!",1);
             fx.Pop("pie",b.p+Vector3.up,b.id);
         }
         void LateUpdate(){
@@ -215,8 +222,8 @@ namespace Regatta
                         if(i<humans)views[i].Follow(b,Target(b),dt);
                     }else fleet[i]=new Vector4(0,0,-1,0);
                 }
-                look.Jets(jets);look.Pilots(fleet);look.Goal(Target(boats[0]),race?0:range);
-                if(!race){
+                look.Jets(jets);look.Pilots(fleet);look.Goal(Target(boats[0]),race||broadside?0:range);
+                if(!race&&!broadside){
                     float close=999;
                     for(int i=0;i<humans;i++)close=Min(close,Dist(goal,boats[i].p));
                     // Dive under a scoring pass until the lens clears the crown. The
@@ -237,7 +244,7 @@ namespace Regatta
                     RegattaArt.PoseFish(course.fish.gameObject,time,bite);
                     course.forecast.gameObject.SetActive(move<=6);course.forecast.position=next+Vector3.up*.16f;
                     course.forecast.localScale=Vector3.one*(1+.1f*Sin(time*7));
-                }else for(int i=0;i<9;i++){
+                }else if(race)for(int i=0;i<9;i++){
                     bool on=boats[0].nextGate==i;
                     course.lit[i].gameObject.SetActive(on);course.arches[i].gameObject.SetActive(!on);
                 }

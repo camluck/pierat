@@ -5,6 +5,25 @@ Shader "Regatta/Hull"
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
         Cull Off
+        CGINCLUDE
+        #include "UnityCG.cginc"
+        // Only Broadside pilot meshes receive these vectors. Bend in the
+        // boat frame so separate joints and the shadow stay registered.
+        float4 _PRKeelPlane, _PRBend;
+        void FlexKeel(inout float4 vertex, inout float3 normal)
+        {
+            if (_PRBend.w > 0.)
+            {
+                float4 p=mul(unity_ObjectToWorld,vertex);
+                float along=dot(_PRKeelPlane,p);
+                p.xyz+=_PRBend.xyz*(along*along-.55);
+                float3 n=UnityObjectToWorldNormal(normal);
+                n-=2.*along*dot(n,_PRBend.xyz)*_PRKeelPlane.xyz;
+                normal=normalize(mul(n,(float3x3)unity_ObjectToWorld));
+                vertex=mul(unity_WorldToObject,p);
+            }
+        }
+        ENDCG
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
@@ -42,6 +61,7 @@ Shader "Regatta/Hull"
             Surface vert(InputData v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
+                FlexKeel(v.vertex,v.normal);
                 Surface o;
                 o.pos=UnityObjectToClipPos(v.vertex);
                 o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
@@ -121,6 +141,7 @@ Shader "Regatta/Hull"
             OutputData cast(appdata_base v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
+                FlexKeel(v.vertex,v.normal);
                 OutputData o;
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
                 return o;
