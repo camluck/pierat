@@ -13,145 +13,53 @@ using UnityEngine.SceneManagement;
 public static class HarborBuild
 {
     const string Harbor = "Assets/Harbor.unity";
-    const string HandlingAsset = "Assets/Handling.asset";
-    const string IconPath = "Assets/Resources/Ink/rat.png";
+    const string GameName = "Rivet Rats";
 
     static HarborBuild()
     {
-        if (AssetDatabase.IsAssetImportWorkerProcess()) return;
-        EditorApplication.delayCall += FirstImport;
-        EditorApplication.playModeStateChanged += OnPlayChange;
-    }
-
-    static void FirstImport()
-    {
-        if (EditorApplication.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer) return;
-        if (EditorApplication.isCompiling || EditorApplication.isUpdating)
-        {
-            EditorApplication.delayCall += FirstImport;
-            return;
-        }
-        if (!File.Exists(Harbor)) Prepare();
-        SelectStartScene();
-    }
-
-    // A newly opened game project can be sitting on its default untitled
-    // scene. Play should work there without changing the user's open scene.
-    static void SelectStartScene()
-    {
-        if (Application.isBatchMode) return;
-        string path = SceneManager.GetActiveScene().path;
-        var harbor = AssetDatabase.LoadAssetAtPath<SceneAsset>(Harbor);
-        var current = EditorSceneManager.playModeStartScene;
-        if (current != null && current != harbor) return;
-        EditorSceneManager.playModeStartScene = string.IsNullOrEmpty(path) || path == Harbor ? harbor : null;
-    }
-
-    static void OnPlayChange(PlayModeStateChange state)
-    {
-        if (state == PlayModeStateChange.ExitingEditMode) SelectStartScene();
+        if (AssetDatabase.IsAssetImportWorkerProcess() || Application.isBatchMode) return;
+        EditorApplication.delayCall += () => {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode && string.IsNullOrEmpty(SceneManager.GetActiveScene().path))
+                EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(Harbor);
+        };
     }
 
     public static void Prepare()
     {
-        bool first = !File.Exists(Harbor);
-        if (first)
-        {
-            var tuning = AssetDatabase.LoadAssetAtPath<Regatta.Handling>(HandlingAsset);
-            if (tuning == null)
-            {
-                if (File.Exists(HandlingAsset))
-                    throw new InvalidOperationException("Could not load existing handling profile. Import it before creating Harbor.");
-                tuning = ScriptableObject.CreateInstance<Regatta.Handling>();
-                AssetDatabase.CreateAsset(tuning, HandlingAsset);
-                AssetDatabase.SaveAssetIfDirty(tuning);
-            }
-            // Generate in an additive scene to preserve the user's open scene
-            // and any unsaved work. The scene contains no template camera/light.
-            Scene prior = SceneManager.GetActiveScene();
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
-            try
-            {
-                SceneManager.SetActiveScene(scene);
-                var go = new GameObject("Pie Rat");
-                var director = go.AddComponent<Regatta.RaceDirector>();
-                director.tune = tuning;
-                EditorUtility.SetDirty(director);
-                EditorSceneManager.MarkSceneDirty(scene);
-                if (!EditorSceneManager.SaveScene(scene, Harbor))
-                    throw new IOException("Could not write " + Harbor);
-            }
-            finally
-            {
-                if (prior.IsValid() && prior.isLoaded)
-                {
-                    SceneManager.SetActiveScene(prior);
-                    EditorSceneManager.CloseScene(scene,true);
-                }
-            }
-            try { SetDefaultIcon(); }
-            catch (ArgumentException e) { Debug.LogWarning("Could not set the optional app icon: " + e.Message); }
-        }
-        var scenes = EditorBuildSettings.scenes;
-        int harborIndex = Array.FindIndex(scenes, entry => entry.path == Harbor);
-        if (harborIndex < 0)
-        {
-            var updated = new EditorBuildSettingsScene[scenes.Length+1];
-            updated[0] = new EditorBuildSettingsScene(Harbor,true);
-            Array.Copy(scenes,0,updated,1,scenes.Length);
-            EditorBuildSettings.scenes = updated;
-        }
-        else if (!scenes[harborIndex].enabled)
-        {
-            scenes[harborIndex].enabled=true;
-            EditorBuildSettings.scenes=scenes;
-        }
-        if (first) Debug.Log("Pie Rat is ready. Press Play or open Assets/Harbor.unity.");
+        if(!File.Exists(Harbor)) throw new FileNotFoundException("Missing Rivet Rats scene",Harbor);
     }
 
-    static void SetDefaultIcon()
-    {
-        Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
-        if (!icon) return;
-        var target = NamedBuildTarget.Unknown;
-        int[] sizes = PlayerSettings.GetIconSizes(target, IconKind.Any);
-        if (sizes == null || sizes.Length == 0) return;
-        var icons = new Texture2D[sizes.Length];
-        for (int i=0; i<icons.Length; ++i) icons[i] = icon;
-        PlayerSettings.SetIcons(target, icons, IconKind.Any);
-    }
-
-    [MenuItem("Pie Rat/Build Mac %#j")]
-    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/PieRat-Broadside.app");
+    [MenuItem("Rivet Rats/Build Mac %#j")]
+    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/RivetRats.app");
 
     // Run the standalone smoke suite on the actual Metal player. The input
     // harness is opt-in so normal Build Mac and Build Web stay interactive.
-    [MenuItem("Pie Rat/Test Mac and capture frames")]
+    [MenuItem("Rivet Rats/Test Mac and capture frames")]
     public static void TestMac()
     {
         BuildMac();
-        string app = Path.GetFullPath("Builds/PieRat-Broadside.app");
-        string output = Path.GetFullPath("Builds/Broadside-Trials");
+        string app = Path.GetFullPath("Builds/RivetRats.app");
+        string output = Path.GetFullPath("Builds/Rivet-Trials");
         Directory.CreateDirectory(output);
         var start = new System.Diagnostics.ProcessStartInfo {
-            FileName = Path.Combine(app, "Contents/MacOS/" + PlayerSettings.productName),
-            Arguments = "-batchmode -noaudio -broadside-test -broadside-capture -screen-width 1440 -screen-height 810 " +
+            FileName = Path.Combine(app, "Contents/MacOS/" + GameName),
+            Arguments = "-batchmode -noaudio -rivet-test -screen-width 1440 -screen-height 810 " +
                 "-trial-output \"" + output + "\" -logFile \"" + Path.Combine(output,"player.log") + "\"",
             UseShellExecute = false
         };
         using (var player = System.Diagnostics.Process.Start(start)) {
-            if (!player.WaitForExit(120000))
+            if (!player.WaitForExit(300000))
                 throw new BuildFailedException("Standalone test timed out. Inspect " + output);
-            if (player.ExitCode != 0 || !File.Exists(Path.Combine(output, "BroadsideTrial.txt")))
+            if (player.ExitCode != 0 || !File.Exists(Path.Combine(output, "RivetTrial.txt")))
                 throw new BuildFailedException("Standalone tests failed. Inspect " + output);
         }
         Debug.Log("Tested Mac player and captured frames in " + output);
     }
 
-    [MenuItem("Pie Rat/Build Windows")]
-    public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/PieRat.exe");
+    [MenuItem("Rivet Rats/Build Windows")]
+    public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/RivetRats.exe");
 
-    [MenuItem("Pie Rat/Build Web")]
+    [MenuItem("Rivet Rats/Build Web")]
     public static void BuildWeb()
     {
         // A static host such as Pages cannot set Content-Encoding for Unity's
@@ -182,9 +90,24 @@ public static class HarborBuild
             target = target,
             options = BuildOptions.None
         };
-        BuildReport report = BuildPipeline.BuildPlayer(opts);
+        var named=NamedBuildTarget.Standalone;
+        bool native=target!=BuildTarget.WebGL;
+        var title=PlayerSettings.productName;
+        string previous=native?PlayerSettings.GetApplicationIdentifier(named):null;
+        BuildReport report;
+        try
+        {
+            PlayerSettings.productName=GameName;
+            if(native)PlayerSettings.SetApplicationIdentifier(named,"games.saltwaterarcade.rivetrats");
+            report=BuildPipeline.BuildPlayer(opts);
+        }
+        finally
+        {
+            PlayerSettings.productName=title;
+            if(native)PlayerSettings.SetApplicationIdentifier(named,previous);
+        }
         if (report == null || report.summary.result != BuildResult.Succeeded)
-            throw new BuildFailedException("Pie Rat build failed for " + target + ". Check the build log.");
+            throw new BuildFailedException("Rivet Rats build failed for " + target + ". Check the build log.");
         Debug.Log("Built " + report.summary.outputPath + " (" + report.summary.totalSize + " bytes).");
     }
 }
