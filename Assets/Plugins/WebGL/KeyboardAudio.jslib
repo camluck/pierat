@@ -27,7 +27,8 @@ mergeInto(LibraryManager.library, {
     stringToUTF8(msg, ptr, n);
     return ptr;
   },
-  PieRat_ShowControls: function (combat) {
+  PieRat_ShowControls: function (combat, page, online) {
+    if (window.showRaceKeys) window.showRaceKeys(page, online);
     var strip = document.getElementById('bindings');
     if (strip) strip.classList.toggle('classic', !combat);
   },

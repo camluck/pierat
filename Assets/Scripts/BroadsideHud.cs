@@ -2,17 +2,23 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 namespace Regatta {
     public sealed partial class Deck {
-        void Magazine(Skiff b,float x){
+        // Both mouse buttons share one strip above the equipped gadget.
+        void Magazine(Skiff b,float y){
+            bool primary=b.id==g.Viewer;
             float wait=g.volleys[b.id].reload-g.time;
-            Plate(x,114,260,44,scan,6);
-            Keycap(b.id==g.Viewer?"RMB":"K",x-95,114,48);
-            Left("THROW",x-61,114,14,cream);
+            float load=1-Clamp01((b.ready[1]-g.time)/Skiff.cooldown[1]);
+            Plate(171,y,294,42,scan,6);
+            Control(primary?"LMB":"L",58,y,48);
+            Left("Shoot",92,y-3,15,frost);
+            Bar(115,y+11,46,3,load,load<1?amber:spray,1);
+            Plate(154,y,1,26,hudLine,0);
+            Control(primary?"RMB":"K",190,y,48);
             for(int i=0;i<3;i++){
-                float dx=x+15+i*39;
-                if(i<b.cargo)Icon("pie",dx,113,37);
-                else Plate(dx,114,20,10,ghost,5);
+                float dx=235+i*29;
+                if(i<b.cargo)Icon("pie",dx,y-1,27);
+                else Plate(dx,y,17,7,ghost,3);
             }
-            if(wait>0)Bar(x+54,133,114,3,1-wait/.82f,gold,1);
+            if(wait>0)Bar(264,y+16,80,3,1-wait/.82f,amber,1);
         }
         void Sight(Skiff b,Camera cam,float w,float h){
             if(b.dead>0||(!b.cmd.pointing&&b.cmd.rear))return;
@@ -25,8 +31,8 @@ namespace Regatta {
             // The hollow diamond shows the predicted interception separately.
             Vector2 point=manual?b.cmd.cursor:(Vector2)q;
             float x=point.x*w,y=(1-point.y)*h;
-            float spread=(assisted?20:14)+7*Clamp01((b.ready[1]-g.time-.085f)/.15f);
-            Color tint=assisted?gold:frost;
+            float spread=(assisted?17:13)+6*Clamp01((b.ready[1]-g.time-.085f)/.15f);
+            Color tint=assisted?amber:frost;
             if(manual){
                 float dx=q.x*w,dy=(1-q.y)*h;
                 if(assisted&&q.z>0&&dx>11&&dx<w-11&&dy>11&&dy<h-11&&
@@ -51,57 +57,82 @@ namespace Regatta {
             Plate(x,y,8,8,navy,4);Plate(x,y,4,4,tint,2);
             for(int d=-1;d<=1;d+=2){
                 float dx=x+d*spread;
-                Plate(dx,y,15,7,navy,2);Plate(dx,y,12,4,tint,1);
-                if(assisted||manual){
-                    Plate(x,y+d*spread,7,15,navy,2);
-                    Plate(x,y+d*spread,4,12,assisted?gold:aqua,1);
+                Plate(dx,y,13,6,navy,2);Plate(dx,y,10,3,tint,1);
+                float dy=y+d*spread;
+                if((assisted||manual)&&dy>7&&dy<h-7){
+                    Plate(x,dy,6,13,navy,2);
+                    Plate(x,dy,3,10,assisted?amber:spray,1);
                 }
             }
         }
         void Fight(Skiff b,Camera cam,float w,float h){
             var v=g.volleys[b.id];
             float age=g.time-v.last;
-            if(age<.78f){
+            if(g.blowIn<RaceDirector.BlowWarning&&Course.Flat(b.p).magnitude<32&&b.dead<=0){
+                float mid=w/2;
+                Claim(mid,117,234,42);
+                Plate(mid,117,218,38,scan,6);
+                Label("BLOWHOLE   "+g.blowIn.ToString("0.0"),mid,116,23,g.blowIn<.72f?alarm:amber);
+            }
+            if(age>=0&&age<.78f&&!string.IsNullOrEmpty(v.call)){
                 // Anchor the first beat just above the collision. Keep a hit
                 // still readable if the camera has swept past the victim.
                 Vector3 q=cam.WorldToViewportPoint(v.impact);
-                float x=q.z<1?w/2:Clamp(q.x*w,310,w-310);
-                float y=q.z<1?h*.4f:Clamp((1-q.y)*h-65,164,h*.51f);
-                float scale=1+.4f*Sin(PI*Clamp01(age/.18f));
-                float fade=Clamp01((.78f-age)*9);
-                Pop(v.points>0?v.call+"  +"+v.points:v.call,x,y-age*44,38*scale*fade,cream,5);
+                float x=q.z<1?w/2:Clamp(q.x*w,350,w-350);
+                float y=q.z<1?h*.4f:Clamp((1-q.y)*h-65,166,h*.50f);
+                float scale=1+.2f*Sin(PI*Clamp01(age/.18f));
+                float fade=Clamp01((.78f-age)*6);
+                // A score pip remains crisp while the opacity fades away.
+                string call=v.points>0?v.call+"   +"+v.points:v.call;
+                float width=Max(92,call.Length*14+26);
+                if(Abs(x-w*.5f)<width*.5f+48)x=w*.5f+(x<w*.5f?-1:1)*(width*.5f+48);
+                y=Max(126,y-age*39);
+                bool clear=Claim(x,y,width,48);
+                if(!clear){y+=43;clear=Claim(x,y,width,48);}
+                if(clear){
+                    Plate(x,y,width,38,new Color(scan.r,scan.g,scan.b,.92f*fade),6);
+                    var tint=v.points>0?signal:amber;
+                    Label(call,x,y-1,25*scale,new Color(tint.r,tint.g,tint.b,fade));
+                }
             }
             if(v.chain>1&&age<2.25f){
-                float x=w-160;
-                Cut(x,170,183,36,smoke);
-                Label(v.chain+" HIT CHAIN",x,166,23,gold);
-                Bar(x,185,145,3,1-age/2.25f,red,1);
+                float x=w-114;
+                if(Claim(x,106,186,42)){
+                    Plate(x,106,180,38,scan,6);
+                    Label(v.chain+" HIT CHAIN",x,102,22,amber);
+                    Bar(x,120,154,3,1-age/2.25f,amber,1);
+                }
             }
-            if(g.blowIn<RaceDirector.BlowWarning&&Course.Flat(b.p).magnitude<32&&b.dead<=0){
-                float mid=w/2;
-                Cut(mid,107,241,36,smoke);
-                Label("BLOWHOLE   "+g.blowIn.ToString("0.0"),mid,105,23,g.blowIn<.72f?alarm:gold);
-            }
-            if(!v.rival||b.dead>0||v.rival.dead>0)return;
-            Vector3 p=cam.WorldToViewportPoint(v.rival.p);
+            if(!v.rival||b.dead>0||v.rival.dead>0||g.time<.65f)return;
+            var target=v.rival;
+            bool crown=g.rule==1&&g.crownId==target.id;
+            var color=crown?amber:target.color;
+            Vector3 p=cam.WorldToViewportPoint(target.p);
             if(p.z>0&&p.x>.055f&&p.x<.945f){
-                // A single long-range bearing keeps the opening water legible.
-                // The normal hull tag takes over inside weapon range.
-                float range=Course.Dist(b.p,v.rival.p);
-                if(range>46 && p.y>.18f && p.y<.85f && g.time>.65f){
-                    float x=Clamp(p.x*w,split?98:247,w-103);
-                    float y=Clamp((1-p.y)*h-57,144,h*.55f);
-                    Cut(x,y,g.online?204:150,30,scan);
-                    Tag(v.rival.nick+"    "+RoundToInt(range)+" m",x,y,15,g.rule==1&&g.crownId==v.rival.id?gold:frost);
-                    Mark("vector",x,y+22,15,gold,-90);
+                // Switch to the local hull tag inside weapon range.
+                float range=Course.Dist(b.p,target.p);
+                if(range>46&&p.y>.18f&&p.y<.85f){
+                    float width=Max(142,95+target.nick.Length*11);
+                    float x=Clamp(p.x*w,width*.5f+12,w-width*.5f-12);
+                    float y=Clamp((1-p.y)*h-57,135,h*.55f);
+                    if(!split&&x-width*.5f<254&&y<361)y=365;
+                    if(!Claim(x,y+6,width+8,46))return;
+                    Plate(x,y,width,31,scan,5);
+                    Plate(x-width*.5f+15,y,9,9,color,2,45);
+                    Left(target.nick,x-width*.5f+27,y,target.nick.Length>10?13:15,crown?amber:frost);
+                    Right(RoundToInt(range)+" m",x+width*.5f-12,y,14,hudText);
+                    Mark("vector",x,y+22,16,color,-90);
                 }
                 return;
             }
-            bool right=cam.transform.InverseTransformPoint(v.rival.p).x>=0;
-            float edge=right?w-55:55;
-            Mark("vector",edge,h*.48f,34,navy,right?0:180);
-            Mark("vector",edge,h*.48f,25,v.rival.color,right?0:180);
-            Pop(v.rival.nick,edge,h*.48f+24,19,frost);
+            bool right=cam.transform.InverseTransformPoint(target.p).x>=0;
+            float span=Max(84,47+target.nick.Length*11);
+            float edge=right?w-span*.5f-20:span*.5f+20;
+            float lane=h*.48f;
+            if(!Claim(edge,lane,span+8,42))return;
+            Plate(edge,lane,span,34,scan,6);
+            Mark("vector",edge+(right?1:-1)*(span*.5f-17),lane,18,color,right?0:180);
+            Tag(target.nick,edge+(right?-11:11),lane,target.nick.Length>10?13:15,frost);
         }
     }
 }

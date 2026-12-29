@@ -54,13 +54,15 @@ namespace Regatta
             if(!capture)yield break;
             yield return null;
             var canvas=FindAnyObjectByType<Canvas>();
-            bool home=g.page==Page.Home;
+            // Help and Audio can also be opened over a paused race. Select
+            // the active backdrop by camera, independently of the page.
+            var foyer=GameObject.Find("Front desk");
             var pixels=new Texture2D(W,H,TextureFormat.RGB24,false);
             var active=RenderTexture.active;
             var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32);
-            int count=home?1:g.humans;
+            int count=foyer?1:g.humans;
             for(int i=0;i<count;i++){
-                Camera eye=home?GameObject.Find("Front desk").GetComponent<Camera>():g.views[i].cam;
+                Camera eye=foyer?foyer.GetComponent<Camera>():g.views[i].cam;
                 var part=count==1?rt:RenderTexture.GetTemporary(W,H/2,24,RenderTextureFormat.ARGB32);
                 var rect=eye.rect;var target=eye.targetTexture;float aspect=eye.aspect;
                 eye.targetTexture=part;eye.rect=new Rect(0,0,1,1);eye.aspect=(float)W/part.height;
@@ -87,6 +89,19 @@ namespace Regatta
             canvas.renderMode=mode;canvas.worldCamera=old;canvas.planeDistance=distance;
             RenderTexture.active=active;lens.targetTexture=null;Destroy(lens.gameObject);
             RenderTexture.ReleaseTemporary(rt);Destroy(pixels);
+        }
+
+        IEnumerator MenuFrames(){
+            var before=(g.stage,g.rule,g.size,g.crewSize);
+            g.stage=0;g.rule=0;g.size=6;g.crewSize=1;
+            foreach(var p in new[]{Page.Help,Page.Audio,Page.Setup}){
+                g.SetPage(p);
+                yield return Frame(p.ToString());
+            }
+            g.stage=2;g.rule=1;g.size=8;g.crewSize=2;
+            yield return Frame("SetupNeon");
+            (g.stage,g.rule,g.size,g.crewSize)=before;
+            g.SetPage(Page.Home);
         }
 
         static string OutputDirectory(){
@@ -118,7 +133,15 @@ namespace Regatta
                 if(hits>0&&first<0)first=g.time;
                 if(pilot.hp<100&&player<0)player=g.time;
                 if(g.time<=4.4f)early=hits;
-                if(view&&!opened&&g.time>.88f){opened=true;yield return Frame("Launch");}
+                if(view&&!opened&&g.time>.88f){
+                    opened=true;yield return Frame("Launch");
+                    if(capture){
+                        bool hints=g.hints;
+                        g.hints=true;
+                        yield return Frame("Hints");
+                        g.hints=hints;
+                    }
+                }
                 if(view&&!route&&g.time>2.65f){
                     route=true;
                     Check("straight lane loads ammo and keeps the selected weapon",pilot.cargo==3&&pilot.weapon==0);
@@ -130,6 +153,15 @@ namespace Regatta
             Time.timeScale=1;
             Record($"OPEN boats={count} map={map} boost={boost} gap={gap:F1} hits4.4={early} first={first:F2} pilotDamage={player:F2}");
             Check("room to choose a line before combat",early==0&&(first<0||first>4.4f)&&(player<0||player>4.4f));
+            // Inspect full standings with the simulation frozen after all
+            // opening assertions. The two-boat trial covers the actual horn.
+            if(capture&&count==8){
+                g.SetPage(Page.Pause);
+                yield return Frame("Pause");
+                g.SetPage(Page.Results);
+                yield return Frame("FullResults");
+                g.SetPage(Page.Run);
+            }
         }
 
 
@@ -409,6 +441,11 @@ namespace Regatta
             for(int count=2;count<=8;count++)yield return Opening(count,count%2);
             yield return Opening(6,1,true);
             StartRound(4,8,1,1);
+            if(capture){
+                g.countdown=2.75f;g.SetPage(Page.Grid);
+                yield return Frame("Grid");
+                g.countdown=0;g.SetPage(Page.Run);
+            }
             bool spaced=true;
             foreach(var pilot in g.boats){
                 pilot.Spawn();
@@ -439,6 +476,7 @@ namespace Regatta
             yield return FleetTrial();
             yield return DockTrial();
             yield return Coast();
+            if(capture)yield return MenuFrames();
             Check("no exceptions",exceptions==0);
             Record($"RESULT {checks-failures}/{checks} passed, {failures} failed");
             Application.logMessageReceived-=OnLog;

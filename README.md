@@ -6,6 +6,10 @@ Two to eight boats. Ninety seconds. Smack a rival with a spring glove, toss a pi
 
 Press **Enter** and hold **W**. Steer with **A/D** and aim independently with the **mouse**. **Left-click** for one shot or hold for automatic fire. **Right-click** throws a pie. **F** uses your equipped gadget, starting with the Haymaker. **Scroll** or press **Q** to change it.
 
+| Match setup | Pilot guide | Final standings |
+| --- | --- | --- |
+| ![Game mode and arena selectors](Gallery/Broadside-Setup.png) | ![How to play and control map](Gallery/Broadside-Help.png) | ![Eight pilots ranked after a round](Gallery/Broadside-FullResults.png) |
+
 ## Play with friends
 
 1. Open **Play online** in the [browser build](https://camluck.github.io/pierat-play/broadside/). Pick a pilot name, create a room and copy its invite link or eight-character code.
@@ -17,7 +21,7 @@ Press **Enter** and hold **W**. Steer with **A/D** and aim independently with th
 
 ![The eight pilots lined up in their custom boats in the Unity dock](Gallery/Broadside-Lineup.png)
 
-Boats appear in join order. Look for the lime **You** label. Drag across the water to turn your boat and double-click to reset. With the lineup focused, use **←** or **→** to rotate and **Home** to reset.
+Boats appear in join order. The roster shows each pilot’s rat and readiness, then switches to last score and wins after the first round. Look for the lime **You** label. Drag across the water to turn your boat and double-click to reset. With the lineup focused, use **←** or **→** to rotate and **Home** to reset.
 
 - Pick Pip, Skiff, Pickle, Scamp, Jelly, Miso, Blitz or Toast. Each has a signature accessory.
 - Choose the twin jets on **Classic**, the checkered racing fins on **Speedster** or the flags and gunports on **Corsair**. Add one of eight paints, or hit **Shuffle** to change all three choices at once.

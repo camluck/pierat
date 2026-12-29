@@ -83,12 +83,12 @@ namespace Regatta
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]
-        static extern void PieRat_ShowControls(int combat);
+        static extern void PieRat_ShowControls(int combat,int page,int onlineRoom);
 #endif
         bool menuClick;
         public void SetPage(Page p){
 #if UNITY_WEBGL && !UNITY_EDITOR
-            PieRat_ShowControls(broadside?1:0);
+            PieRat_ShowControls(broadside?1:0,(int)p,online?1:0);
 #endif
             if(p==Page.Grid||p==Page.Run&&page==Page.Pause)menuClick=Input.GetMouseButton(0);
             if(p!=Page.Run||page==Page.Pause)ResetPointer();
