@@ -11,11 +11,11 @@ Shader "Regatta/Lagoon"
         Cull Off
         CGINCLUDE
         #include "Paint.cginc"
-        float _Bath;
+        float _Bath, _ArenaTheme;
         float4x4 _WashView;
         float _WashAmount;
         sampler2D _WashMap;
-        float4 _Goal, _Pilots[8], _Shoals[9], _Basin;
+        float4 _Goal, _Pilots[8], _Shoals[12], _Basin;
         // Shared by camera depth, shadow and color passes. Keep the peak
         // displacement under .08 so pickups and breaking spray stay visible.
         float swell(float2 p, float t)
@@ -198,7 +198,7 @@ Shader "Regatta/Lagoon"
                 float caustic=prStripe(abs(a-.47)-abs(b-.5)*.37,.004,.013+aa);
 
                 float shore=100.;
-                [unroll]for(int j=0;j<9;j++)
+                [unroll]for(int j=0;j<12;j++)
                 {
                     float4 rock=_Shoals[j];
                     shore=min(shore,length(p-rock.xy)-rock.z);
@@ -212,8 +212,17 @@ Shader "Regatta/Lagoon"
 
                 float3 deep=lerp(float3(.026,.256,.58),float3(.008,.46,.80),_Bath);
                 float3 azure=lerp(float3(.022,.776,.82),float3(.105,.844,.90),_Bath);
+                float3 horizonInk=float3(.46,.89,.996);
+                float3 shoalInk=float3(.20,.949,.825);
+                if(_ArenaTheme>1.5){
+                    bool neon=_ArenaTheme<2.5;
+                    deep=neon?float3(.055,.066,.31):float3(.18,.095,.36);
+                    azure=neon?float3(.12,.35,.71):float3(.11,.59,.74);
+                    horizonInk=neon?float3(.74,.31,.95):float3(1.,.57,.34);
+                    shoalInk=neon?float3(.30,.84,1.):float3(.78,.62,.47);
+                }
                 float3 c=lerp(deep,azure,saturate(.12+large*.64+.22*a+.14*patchMask));
-                c=lerp(c,float3(.20,.949,.825),shallow*.79);
+                c=lerp(c,shoalInk,shallow*.79);
                 c+=float3(.068,.074,.055)*patchMask*nearFade;
                 c+=float3(.144,.101,.058)*crest*nearFade;
                 c+=float3(.062,.047,.021)*caustic*nearFade;
@@ -223,7 +232,13 @@ Shader "Regatta/Lagoon"
                 float beyond=smoothstep(48.,_Basin.x,dist);
                 float ocean=prNoise(.037*uv+flow*.15);
                 c=lerp(c,lerp(deep,azure,.31+.53*ocean),beyond*.64*(1.-shallow));
-                c=lerp(c,float3(.46,.89,.996),.47*horizon*smoothstep(12.,_Basin.x,dist));
+                c=lerp(c,horizonInk,.47*horizon*smoothstep(12.,_Basin.x,dist));
+                if(_ArenaTheme>1.5){
+                    float heading=dot(-v.xz,normalize(float2(.285,1.)));
+                    float path=smoothstep(.892,.998,heading+.072*(field-.5));
+                    float3 shineInk=_ArenaTheme<2.5?float3(.92,.28,.65):float3(1.,.68,.32);
+                    c=lerp(c,shineInk,path*(.19+.39*patchMask+.37*crest));
+                }
                 c*=lerp(float3(.48,.66,.83),float3(1,1,1),shadow);
                 // Project real scenery in each viewport. Fracture the image into
                 // broad strokes so that the moving line of play remains readable.

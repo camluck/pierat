@@ -58,6 +58,7 @@ namespace Regatta
         uint rng = 1872481;
         Transform root;
         Draw lit, wash;
+        internal System.Collections.Generic.List<RaceDirector.Shot> tracers;
 
         float Random01()
         {
@@ -125,6 +126,13 @@ namespace Regatta
             for (int i=0;i<hulls.Length;i++) if (hulls[i].model) DrawHull(hulls[i],dt,i);
             for (int i=0;i<pool.Length;i++)
                 if (pool[i].life > 0) DrawBit(ref pool[i],dt);
+            if(tracers!=null)foreach(var shot in tracers){
+                var tip=shot.rb.position;
+                var tail=tip-shot.rb.linearVelocity*.085f;
+                var side=Vector3.Cross(Vector3.up,shot.rb.linearVelocity).normalized;
+                wash.Ribbon(tip,tail,side*.33f,side*.04f,Butter,Fade(Mango,0));
+                wash.Ribbon(tip,tail,Vector3.up*.24f,Vector3.up*.035f,Butter,Fade(Mango,0));
+            }
             wash.Upload(); lit.Upload();
         }
 
@@ -226,8 +234,9 @@ namespace Regatta
             // Follow the gold rail itself during the spring's settling frames.
             // A pitched or banked keel can be well clear of the contact patch.
             Vector3 p=b.model.position;
-            int side=p.x<0 ? 1 : -1;
-            float u=Mathf.Clamp01((side*p.z/Course.scale+30)/60f);
+            int side=b.skiff.rail;
+            if(side==0)return;
+            float u=Mathf.Clamp01(RailLines.Parameter(p,side));
             Vector3 forward=Course.Tangent(u,side);
             if (Vector3.Dot(forward,b.model.forward)<0) forward=-forward;
             Vector3 across=Vector3.Cross(Vector3.up,forward).normalized;
@@ -369,6 +378,7 @@ namespace Regatta
         public void Pop(string cue, Vector3 where, int owner=-1)
         {
             if (!root || cue==null) return;
+            relay?.Invoke(cue,where,owner);
             Play(cue,where,owner);
             Vector3 center=where+Vector3.up*.81f;
             switch (cue)
@@ -395,6 +405,7 @@ namespace Regatta
                 case "move": Splash(where,25,1.1f); Ring(where,7.8f,Mango,.78f); break;
                 case "danger": Ring(where,4.15f,Punch,.69f); break;
                 case "rail": Burst(where,14,Kind.Flare,.91f); break;
+                case "cheese": if(tracers!=null)Burst(where,6,Kind.Flare,.65f); break;
                 case "urchin": Burst(center,9,Kind.Flare,.9f); break;
                 case "rotor": if (where.y<1) Splash(where,19,.83f); break;
                 case "dodge": Burst(center,7,Kind.Flare,.64f); break;
@@ -483,6 +494,8 @@ namespace Regatta
         // Local cues also drive the score dynamics. Rival
         // sounds are mixed independently and cannot trigger these accents.
         public event Action<string,int,float> LocalCue;
+        internal int viewer;
+        internal Action<string,Vector3,int> relay;
         static readonly string[] Cues = {
             "click","count","go","pie","bank","hit","sink","punch","urchin","cheese","crate",
             "boost","jump","dodge","land","rail","slam","move","win","lose","hook","rotor","danger",
@@ -553,7 +566,8 @@ namespace Regatta
         void AttachSound(int id, Hull b)
         {
             b.skiff=b.model.GetComponent<Skiff>();
-            if (!audioReady || !b.skiff || b.skiff.bot!=null || id>1) return;
+            id-=viewer;
+            if (!audioReady || !b.skiff || b.skiff.bot!=null || id<0 || id>1 || id>=b.skiff.LocalSeats) return;
             pilots=Mathf.Max(pilots,id+1);
             for (int i=0;i<LoopCount;i++)
             {
@@ -578,7 +592,7 @@ namespace Regatta
             else if (b.boostQueued) Play("boost",k.p,id,true);
             b.boostQueued=false;
             b.currents=k.currents;
-            if (id>=pilots) return;
+            if (id<viewer||id>=viewer+pilots) return;
             bool armed=b.drift && k.charge>.42f;
             if (armed && !b.armed) Play("charge",k.p,id);
             b.armed=armed;
@@ -613,13 +627,13 @@ namespace Regatta
             }
             int id=Array.IndexOf(Cues,cue);
             if (id<0) return;
-            bool world=!ui && cue!="move" && (owner<0 || owner>=pilots);
+            bool world=!ui && cue!="move" && (owner<viewer || owner>=viewer+pilots);
             float distance=0;
             if (world)
             {
                 distance=48;
                 for(int i=0;i<pilots;i++)
-                    if(hulls[i].model) distance=Mathf.Min(distance,Vector3.Distance(where,hulls[i].model.position));
+                    if(hulls[i+viewer].model) distance=Mathf.Min(distance,Vector3.Distance(where,hulls[i+viewer].model.position));
                 if (distance>=48) return;
             }
             float now=Time.unscaledTime;
@@ -712,7 +726,7 @@ namespace Regatta
 
         void Motion(int id,float live,float dt)
         {
-            Hull b=hulls[id];
+            Hull b=hulls[id+viewer];
             Skiff k=b.skiff;
             if (!k) return;
             int first=id*LoopCount;

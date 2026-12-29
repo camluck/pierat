@@ -153,7 +153,7 @@ namespace Regatta
         {
             float peak=.16f;
             for(int i=0;i<g.humans;i++){
-                var b=g.boats[i];Approach(b,i);
+                var b=g.boats[i+g.Viewer];Approach(b,i);
                 if(b.dead>0)continue;
                 float load=g.race?.25f*b.passed/18f:b.cargo*.045f;
                 float pace=.49f*Clamp01(b.speed/32f);
@@ -177,7 +177,7 @@ namespace Regatta
             float dt=Min(.1f,Time.unscaledDeltaTime);
             bool run=g.page==Page.Run, grid=g.page==Page.Grid,results=g.page==Page.Results;
             bool menu=!run&&!grid&&!results;
-            float target=run?Action():results?(g.winner>=0&&g.winner<g.humans?.66f:.2f):0;
+            float target=run?Action():results?(g.winner>=g.Viewer&&g.winner<g.Viewer+g.humans?.66f:.2f):0;
             pressure=MoveTowards(pressure,0,dt*.37f);
             intensity=Lerp(intensity,target,1-Exp(-dt*(target>intensity?6f:1.7f)));
             hold-=dt;

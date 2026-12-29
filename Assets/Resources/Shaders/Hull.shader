@@ -5,6 +5,25 @@ Shader "Regatta/Hull"
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
         Cull Off
+        CGINCLUDE
+        #include "UnityCG.cginc"
+        // Only Broadside pilot meshes receive these vectors. Bend in the
+        // boat frame so separate joints and the shadow stay registered.
+        float4 _PRKeelPlane, _PRBend;
+        void FlexKeel(inout float4 vertex, inout float3 normal)
+        {
+            if (_PRBend.w > 0.)
+            {
+                float4 p=mul(unity_ObjectToWorld,vertex);
+                float along=dot(_PRKeelPlane,p);
+                p.xyz+=_PRBend.xyz*(along*along-.55);
+                float3 n=UnityObjectToWorldNormal(normal);
+                n-=2.*along*dot(n,_PRBend.xyz)*_PRKeelPlane.xyz;
+                normal=normalize(mul(n,(float3x3)unity_ObjectToWorld));
+                vertex=mul(unity_WorldToObject,p);
+            }
+        }
+        ENDCG
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
@@ -19,6 +38,7 @@ Shader "Regatta/Hull"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
             half4 _Tint;
+            float _ArenaTheme;
 
             struct InputData
             {
@@ -37,16 +57,19 @@ Shader "Regatta/Hull"
                 float2 grain : TEXCOORD3;
                 SHADOW_COORDS(4)
                 UNITY_FOG_COORDS(5)
+                half enamel : TEXCOORD6;
             };
 
             Surface vert(InputData v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
+                FlexKeel(v.vertex,v.normal);
                 Surface o;
                 o.pos=UnityObjectToClipPos(v.vertex);
                 o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
                 o.normal=UnityObjectToWorldNormal(v.normal);
                 o.pigment=prLinear(v.color.rgb)*_Tint.rgb;
+                o.enamel=step(1.5,_ArenaTheme)*step(abs(v.color.a-.502),.0018);
                 o.grain=float2(v.vertex.x+.42*v.vertex.z,v.vertex.y-.65*v.vertex.z);
                 TRANSFER_SHADOW(o);
                 UNITY_TRANSFER_FOG(o,o.pos);
@@ -100,6 +123,7 @@ Shader "Regatta/Hull"
                 float edge=smoothstep(.79,.987,fres);
                 paint*=lerp(float3(1,1,1),float3(.38,.45,.66),edge*(1.-.42*open));
                 paint*=lerp(float3(.52,.75,.86),float3(1,1,1),smoothstep(-.05,.36,i.world.y));
+                paint=lerp(paint,1.15*i.pigment+.015,i.enamel);
                 half4 result=half4(paint,1);
                 UNITY_APPLY_FOG(i.fogCoord,result);
                 return result;
@@ -121,6 +145,7 @@ Shader "Regatta/Hull"
             OutputData cast(appdata_base v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
+                FlexKeel(v.vertex,v.normal);
                 OutputData o;
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
                 return o;

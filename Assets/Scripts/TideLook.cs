@@ -18,7 +18,7 @@ namespace Regatta
         static readonly int Rocks = Shader.PropertyToID("_Shoals");
         static readonly int Bath = Shader.PropertyToID("_Bath");
         static readonly int Basin = Shader.PropertyToID("_Basin");
-        readonly Vector4[] shoals = new Vector4[9];
+        readonly Vector4[] shoals = new Vector4[12];
         readonly Vector4[] fleet = new Vector4[8];
         Material water, sky;
         Light key;
@@ -111,6 +111,20 @@ namespace Regatta
                 water.SetVector(Basin,new Vector4(Course.radius,68f*Course.scale,Course.scale,0));
                 Goal(Vector3.zero, 0);
                 Pilots(null);
+            }
+            // Match the two harbour palettes to their skies. Key lights stay
+            // high enough for the drivers and moving shadows to read clearly.
+            Shader.SetGlobalFloat("_ArenaTheme", Course.Theme);
+            if(Course.Theme==2){
+                key.transform.rotation=Quaternion.LookRotation(new Vector3(-.28f,-.82f,-.57f));
+                key.color=new Color(.77f,.83f,1f);
+                RenderSettings.fogColor=new Color(.42f,.22f,.69f);
+                RenderSettings.fogDensity=.0023f;
+            }else if(Course.Theme==3){
+                key.transform.rotation=Quaternion.LookRotation(new Vector3(-.44f,-.69f,-.73f));
+                key.color=new Color(1f,.78f,.59f);
+                RenderSettings.fogColor=new Color(1f,.49f,.36f);
+                RenderSettings.fogDensity=.0021f;
             }
             Shader.SetGlobalVector("_TradeSun", -key.transform.forward);
         }
