@@ -4,11 +4,12 @@ namespace Regatta {
     // The outer side of the bumper sits behind the contact plane. This continuous
     // visual mesh and the welded collider share all 256 angular stations.
     public static class BreakerTrim {
-        static Mesh rim;
+        static readonly Mesh[] rims=new Mesh[2];
         public static void Build(Transform parent,Material paint){
-            if(!rim)rim=Create();
+            int slot=Course.Wide?1:0;
+            if(!rims[slot])rims[slot]=Create();
             var g=new GameObject("Candy stripe • safety rubber",typeof(MeshFilter),typeof(MeshRenderer));
-            g.transform.SetParent(parent,false);g.GetComponent<MeshFilter>().sharedMesh=rim;
+            g.transform.SetParent(parent,false);g.GetComponent<MeshFilter>().sharedMesh=rims[slot];
             g.GetComponent<MeshRenderer>().sharedMaterial=paint;
         }
         static Mesh Create(){

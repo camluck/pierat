@@ -7,6 +7,50 @@ namespace Regatta
 {
     public sealed partial class RaceDirector
     {
+        // Four straits between reefs. Mirrored opponents are across the water,
+        // never off the side of the starting boat. Odd grids get a free flanker.
+        internal static readonly float[] Banks={27,-27,87,-87};
+        readonly Vector4[] battleJets={
+            new Vector4(39,-105,4.4f,0),new Vector4(39,105,4.4f,0),
+            new Vector4(-39,-105,4.4f,0),new Vector4(-39,105,4.4f,0),
+            new Vector4(99,-98,4.4f,0),new Vector4(99,98,4.4f,0),
+            new Vector4(-99,-98,4.4f,0),new Vector4(-99,98,4.4f,0),
+            new Vector4(106,0,4.4f,0),new Vector4(-106,0,4.4f,0),
+            new Vector4(12,-25,4.4f,0),new Vector4(-12,25,4.4f,0)
+        };
+        internal static Vector3 LaunchPoint(int id){
+            float x=Banks[id/2];
+            return V(x,(id%2==0?-1:1)*(Abs(x)<50?158:150));
+        }
+        internal Skiff Opposite(int id){
+            int other=id^1;
+            if(other>=boats.Length)other=id==6?3:1; // unpaired flank faces the nearest occupied lane
+            return boats[other];
+        }
+        // Return just outside the fight. Search two rings on the open water,
+        // avoiding reefs, ramps, active smash zones and occupied spawn sites.
+        internal Vector3 Reentry(Skiff pilot,out Vector3 heading){
+            Vector3 best=LaunchPoint(pilot.id);
+            heading=-best.normalized;
+            float cost=float.PositiveInfinity;
+            for(int j=0;j<32;j++){
+                Vector3 p=Dir(22.5f*(j%16+pilot.id*3)+11.25f*(j/16))*(j<16?76:122);
+                if(Physics.CheckSphere(p+Vector3.up,6,1<<terrain,QueryTriggerInteraction.Ignore))continue;
+                bool danger=false;
+                foreach(var arm in traps)if(Dist(p,arm)<12)danger=true;
+                if(danger)continue;
+                float nearest=1000;Vector3 toward=Vector3.zero;
+                foreach(var o in boats){
+                    if(!o||o==pilot||o.dead>0)continue;
+                    float d=Dist(p,o.p);
+                    if(d<nearest){nearest=d;toward=Flat(o.p);}
+                }
+                float price=Abs(nearest-61)+4*Max(0,45-nearest)+(j<16?0:7);
+                if(price>=cost)continue;
+                cost=price;best=p;heading=(toward-p).normalized;
+            }
+            return best;
+        }
         public sealed class Volley {
             public int chain, best, points;
             public float last=-10, reload;
@@ -43,6 +87,13 @@ namespace Regatta
             // transfers focus, otherwise favour reachable boats in front.
             var v=volleys[b.id];
             if(v.rival&&v.rival.dead<=0&&v.focus>time)return v.rival.p;
+            if(time<6 && v.last<0){
+                var across=Opposite(b.id);
+                if(across.dead<=0){
+                    v.rival=across;v.focus=time+.3f;
+                    return across.p;
+                }
+            }
             float best=float.MaxValue;
             v.rival=null;
             foreach(var o in boats){

@@ -112,8 +112,9 @@ namespace Regatta
         public void Spawn(bool revive=true){
             Vector3 start=starts[id],dir=Dir((new float[]{0,-2,2,26,-26,180,180,180})[id]);
             if(g.broadside){
-                dir=Dir(360f*id/g.boats.Length);
-                start=-dir*(revive?32:23);
+                dir=id%2==0?Vector3.forward:Vector3.back;
+                start=revive?g.Reentry(this,out dir):RaceDirector.LaunchPoint(id);
+                if(revive && bot!=null)bot=new Bot();
                 elastic.Reset();
             }else if(g.race){
                 start=gates[passed%9];dir=(gates[nextGate]-start).normalized;

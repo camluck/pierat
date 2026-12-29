@@ -11,10 +11,11 @@ namespace Regatta
     {
         // Four independent arcs can be culled separately in split screen.
         // The CPU vertex buffers are discarded and rematches share these meshes.
-        static readonly Mesh[] arcs = new Mesh[4];
+        static readonly Mesh[][] banks = { new Mesh[4], new Mesh[4] };
 
         public static void Build(Transform parent, Material solid)
         {
+            var arcs=banks[Course.Wide?1:0];
             for (int i=0; i<arcs.Length; i++)
             {
                 if (!arcs[i]) arcs[i] = new Kiln().Fire(i);
@@ -31,7 +32,8 @@ namespace Regatta
 
         sealed class Kiln
         {
-            const float R=Course.radius, Tau=2*PI;
+            readonly float R=Course.radius;
+            const float Tau=2*PI;
             const int Milk=0xFFFEF2, Ice=0xDFFFFF, Ink=0x132847, Sea=0x069DB8,
                       Mango=0xFFBC1E, Coral=0xFF5244, Orange=0xFF7A25;
             readonly List<Vector3> points = new List<Vector3>(18000);

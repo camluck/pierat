@@ -7,45 +7,82 @@ namespace Regatta
     public class Course
     {
         public const int terrain=8, hull=9;
-        public const float range=9.1f, scale=2.15f, radius=65*scale;
+        public const float range=9.1f, ClassicScale=2.15f, WideScale=3.2f;
         public static Vector3 V(float x,float z,float y=0)=>new Vector3(x,y,z);
         public static Vector3 Flat(Vector3 p)=>V(p.x,p.z);
         public static float Dist(Vector3 a,Vector3 b)=>Flat(a-b).magnitude;
         public static Quaternion Yaw(float yaw)=>Quaternion.Euler(0,yaw,0);
         public static Vector3 Dir(float degrees)=>Yaw(degrees)*Vector3.forward;
-        public static Vector3[] starts={V(0,-48),V(9,-46),V(-10,-44),V(17,-36),V(-19,-40),V(-1,40),V(43,28),V(-41,29)};
-        public static Vector3[] zones={V(0,16),V(-42,-20),V(28,40),V(-7,-31),V(49,-21),V(-30,39),V(29,6),V(-2,36)};
-        public static Vector3[] gates={V(0,-49),V(-33,-32),V(-43,-10),V(-38,19),V(-20,47),V(14,47),V(38,23),V(34,-8),V(39,-28)};
-        public static Vector3[] pies={V(0,-34),V(0,-23),V(0,-15),V(8,1),V(-9,0),V(0,31),V(0,39),V(-11,42),V(12,39),V(26,45),V(34,33),V(36,20),V(33,8),V(33,-7),V(30,-24),V(22,-32),V(16,-40),V(7,-48),V(-10,-49),V(-21,-41),V(-32,-31),V(-33,-19),V(-29,-8),V(-33,2),V(-32,17),V(-37,25),V(-29,39),V(-18,37),V(-14,12),V(12,12),V(10,-19),V(-13,-29)};
-        public static Vector3[] boxes={V(0,-4),V(0,26),V(36,-15),V(-35,-5),V(-33,32),V(19,-49),V(34,28),V(-19,-53)};
-        public static Vector3[] traps={V(-20,4),V(23,-29),V(5,34)};
-        public static (Vector3 p,float r,string art)[] rocks={
-            (V(-19,-17),6.4f,"light"),(V(22,-14),5.6f,"palm"),(V(18,23),7.3f,"port"),(V(-19,25),6.9f,"skull"),(V(-48,3),5,"mill"),(V(45,3),5,"rock"),(V(-3,49),5.2f,"palm"),(V(-34,-42),4.2f,"rock"),(V(36,-41),5.4f,"palm")};
-        // The world expands independently of boat size, jump forces and sight lines.
-        static Course(){
-            foreach(var a in new[]{starts,zones,gates,pies,boxes,traps})
-                for(int i=0;i<a.Length;i++)a[i]*=scale;
-            for(int i=0;i<rocks.Length;i++){
-                var o=rocks[i];rocks[i]=(o.p*scale,o.r*1.24f,o.art);
+        // All crews in the one active match share a chart. Build each set
+        // once from the raw coordinates so rematches never rescale a prior map.
+        sealed class Layout {
+            public readonly Vector3[] starts={V(0,-48),V(9,-46),V(-10,-44),V(17,-36),V(-19,-40),V(-1,40),V(43,28),V(-41,29)};
+            public readonly Vector3[] zones={V(0,16),V(-42,-20),V(28,40),V(-7,-31),V(49,-21),V(-30,39),V(29,6),V(-2,36)};
+            public readonly Vector3[] gates={V(0,-49),V(-33,-32),V(-43,-10),V(-38,19),V(-20,47),V(14,47),V(38,23),V(34,-8),V(39,-28)};
+            public readonly Vector3[] pies={V(0,-34),V(0,-23),V(0,-15),V(8,1),V(-9,0),V(0,31),V(0,39),V(-11,42),V(12,39),V(26,45),V(34,33),V(36,20),V(33,8),V(33,-7),V(30,-24),V(22,-32),V(16,-40),V(7,-48),V(-10,-49),V(-21,-41),V(-32,-31),V(-33,-19),V(-29,-8),V(-33,2),V(-32,17),V(-37,25),V(-29,39),V(-18,37),V(-14,12),V(12,12),V(10,-19),V(-13,-29)};
+            public readonly Vector3[] boxes={V(0,-4),V(0,26),V(36,-15),V(-35,-5),V(-33,32),V(19,-49),V(34,28),V(-19,-53)};
+            public readonly Vector3[] traps={V(-20,4),V(23,-29),V(5,34)};
+            public readonly (Vector3 p,float r,string art)[] rocks={
+                (V(-19,-17),6.4f,"light"),(V(22,-14),5.6f,"palm"),(V(18,23),7.3f,"port"),(V(-19,25),6.9f,"skull"),(V(-48,3),5,"mill"),(V(45,3),5,"rock"),(V(-3,49),5.2f,"palm"),(V(-34,-42),4.2f,"rock"),(V(36,-41),5.4f,"palm")};
+            // The world expands independently of boat size, jump forces and sight lines.
+            public Layout(float scale,bool wide){
+                float radius=65*scale;
+                foreach(var a in new[]{starts,zones,gates,pies,boxes,traps})
+                    for(int i=0;i<a.Length;i++)a[i]*=scale;
+                for(int i=0;i<rocks.Length;i++){
+                    var o=rocks[i];rocks[i]=(o.p*scale,o.r*1.24f,o.art);
+                }
+                // Long, contested crossing routes. Leave a clear landing past the middle deck.
+                var supply=new List<Vector3>(pies);
+                foreach(var d in new[]{V(0,-42),V(0,-28.5f),V(0,5),V(-8,-7),V(9,-7),
+                        V(-17,4),V(18,6),V(12,21),V(-11,21),V(5,26),V(-6,27),
+                        V(-22,-25),V(-29,-19),V(20,-28),V(22,-19),V(-8,-37),
+                        V(-21,37),V(-32,26),V(31,27),V(31,39),V(-38,-29),
+                        V(4,44),V(22,49),V(-17,51),V(-43,31),V(43,29)})supply.Add(d*scale);
+                for(int i=0;i<24;i++){
+                    var pos=Dir((i+.5f)*15)*(radius-13);
+                    bool free=true;
+                    foreach(var o in rocks)if(Dist(pos,o.p)<o.r+5)free=false;
+                    if(free)supply.Add(pos);
+                }
+                if(wide){
+                    // Keep the straight line stocked, with the faster current off to
+                    // one side. Avoid stacking the new approaches on a legacy pickup.
+                    foreach(float x in RaceDirector.Banks)foreach(int side in new[]{-1,1}){
+                        Vector3 p=V(x,side*(Abs(x)<50?137:130));
+                        supply.RemoveAll(v=>Dist(p,v)<10);
+                        supply.Add(p);
+                    }
+                }
+                pies=supply.ToArray();
+                var supplies=new List<Vector3>(boxes);
+                foreach(var v in new[]{V(0,-25),V(18,-33),V(-26,7),V(26,2),V(-44,22),V(2,51),V(-51,-9),V(46,-23)})supplies.Add(v*scale);
+                if(wide){
+                    foreach(float x in RaceDirector.Banks)foreach(int side in new[]{-1,1}){
+                        // Opposite the swirl, so loadout and speed are distinct lines.
+                        var p=V(x-Sign(x)*10,side*(Abs(x)<50?123:114));
+                        supplies.RemoveAll(v=>Dist(p,v)<10);
+                        supplies.Add(p);
+                    }
+                    pies=System.Array.FindAll(pies,p=>!supplies.Exists(b=>Dist(b,p)<6));
+                }
+                boxes=supplies.ToArray();
             }
-            // Long, contested crossing routes. Leave a clear landing past the middle deck.
-            var supply=new List<Vector3>(pies);
-            foreach(var d in new[]{V(0,-42),V(0,-28.5f),V(0,5),V(-8,-7),V(9,-7),
-                    V(-17,4),V(18,6),V(12,21),V(-11,21),V(5,26),V(-6,27),
-                    V(-22,-25),V(-29,-19),V(20,-28),V(22,-19),V(-8,-37),
-                    V(-21,37),V(-32,26),V(31,27),V(31,39),V(-38,-29),
-                    V(4,44),V(22,49),V(-17,51),V(-43,31),V(43,29)})supply.Add(d*scale);
-            for(int i=0;i<24;i++){
-                var pos=Dir((i+.5f)*15)*(radius-13);
-                bool free=true;
-                foreach(var o in rocks)if(Dist(pos,o.p)<o.r+5)free=false;
-                if(free)supply.Add(pos);
-            }
-            pies=supply.ToArray();
-            var supplies=new List<Vector3>(boxes);
-            foreach(var v in new[]{V(0,-25),V(18,-33),V(-26,7),V(26,2),V(-44,22),V(2,51),V(-51,-9),V(46,-23)})supplies.Add(v*scale);
-            boxes=supplies.ToArray();
         }
+        static readonly Layout classic=new Layout(ClassicScale,false);
+        static readonly Layout waters=new Layout(WideScale,true);
+        static Layout active=classic;
+        public static void SelectLayout(bool wide)=>active=wide?waters:classic;
+        public static bool Wide=>active==waters;
+        public static float scale=>Wide?WideScale:ClassicScale;
+        public static float radius=>65*scale;
+        public static Vector3[] starts=>active.starts;
+        public static Vector3[] zones=>active.zones;
+        public static Vector3[] gates=>active.gates;
+        public static Vector3[] pies=>active.pies;
+        public static Vector3[] boxes=>active.boxes;
+        public static Vector3[] traps=>active.traps;
+        public static (Vector3 p,float r,string art)[] rocks=>active.rocks;
         public static Vector3 Rail(float t,int s)=>V(scale*s*(-38-18*Sin(PI*t)),scale*s*(60*t-30),.5f+8.4f*Sin(PI*t));
         public static Vector3 Tangent(float t,int s)=>(Rail(t+.001f,s)-Rail(t-.001f,s)).normalized;
         public static Vector3 GateDir(int g)=>(gates[(g+1)%9]-gates[(g+8)%9]).normalized;

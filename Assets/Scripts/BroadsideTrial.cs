@@ -97,6 +97,37 @@ namespace Regatta
                 return Directory.CreateDirectory(args[index+1]).FullName;
             return Application.persistentDataPath;
         }
+        // No repositioning, invulnerability or scripted hits in the opening test.
+        // Pilot one holds the throttle. The regular bots choose their own routes.
+        IEnumerator Opening(int count,int map,bool boost=false){
+            StartRound(4,count,1,map);
+            float gap=999,first=-1,player=-1;
+            bool clear=true;
+            foreach(var b in g.boats){
+                foreach(var rival in g.boats)if(b!=rival)gap=Mathf.Min(gap,Dist(b.p,rival.p));
+                if(Physics.SphereCast(b.p+Vector3.up,1.4f,b.f,out var collision,94,1<<terrain))clear=false;
+            }
+            Check($"clear {count}-boat grid with no in-range rivals",clear&&gap>=53&&Mathf.Abs(radius-208)<.01f);
+            var pilot=g.boats[0];
+            g.testInput=new Helm{gas=1,boost=boost};
+            int early=0;bool view=count==6&&!boost;
+            Time.timeScale=4;
+            bool opened=false,route=false,pass=false;
+            while(g.time<11){
+                int hits=0;foreach(var b in g.boats)hits+=b.hits;
+                if(hits>0&&first<0)first=g.time;
+                if(pilot.hp<100&&player<0)player=g.time;
+                if(g.time<=4.4f)early=hits;
+                if(view&&!opened&&g.time>.88f){opened=true;yield return Frame("Launch");}
+                if(view&&!route&&g.time>2.65f){route=true;yield return Frame("Approach");}
+                if(view&&!pass&&g.time>5.48f){pass=true;yield return Frame("Crossing");}
+                yield return null;
+            }
+            Time.timeScale=1;
+            Record($"OPEN boats={count} map={map} boost={boost} gap={gap:F1} hits4.4={early} first={first:F2} pilotDamage={player:F2}");
+            Check("room to choose a line before combat",early==0&&(first<0||first>4.4f)&&(player<0||player>4.4f));
+        }
+
         IEnumerator Run(){
             output=OutputDirectory();
             report=Path.Combine(output,"BroadsideTrial.txt");
@@ -137,7 +168,7 @@ namespace Regatta
             Check("aerial KO pays 4 remaining + 25 sink + 10 air",a.score-score==39&&a.sunk==1&&b.dead>0);
             yield return Frame("Sink");
             yield return new WaitForSeconds(1.28f);
-            Check("respawn restores hull and gives protection",b.hp==100&&b.guard>0);
+            Check("respawn restores hull and gives protection",b.hp==100&&b.guard>0&&Dist(a.p,b.p)>30);
             Place(a,V(-5,-5,.04f),Vector3.forward);Place(b,V(4,3,.04f),Vector3.back);
             while(g.blowIn>.6f)yield return null;
             yield return Frame("Pull");
@@ -154,11 +185,18 @@ namespace Regatta
             Check("split rematch resets score, chain and pressure",g.views.Length==2&&g.boats[0].score==0&&g.volleys[0].chain==0&&g.blowIn==6);
             g.testInput=new Helm{gas=1,fire=true};
             yield return new WaitForSeconds(1.32f);yield return Frame("Split");
-            StartRound(4,6);g.testInput=new Helm{gas=1,fire=true};
-            yield return new WaitForSeconds(1.06f);yield return Frame("Rush");
-            yield return new WaitForSeconds(3.3f);
-            int botHits=0;foreach(var boat in g.boats)if(boat.bot!=null)botHits+=boat.hits;
-            Record("Bot hits in first 4.4 s: "+botHits);
+            for(int count=2;count<=8;count++)yield return Opening(count,count%2);
+            yield return Opening(6,1,true);
+            StartRound(4,8,1,1);
+            bool spaced=true;
+            foreach(var pilot in g.boats){
+                pilot.Spawn();
+                foreach(var o in g.boats)if(o!=pilot&&Dist(pilot.p,o.p)<30)spaced=false;
+            }
+            Check("eight consecutive respawns avoid occupied water",spaced);
+            Check("wide tub wall and trim use 208m",Physics.Raycast(V(0,176,1),Vector3.forward,out var wall,45,1<<terrain)&&Mathf.Abs(wall.distance+176-radius)<.25f);
+            StartRound(0,2,1,1);
+            Check("classic tub restores 07 bounds and swirl",Mathf.Abs(radius-139.75f)<.01f&&g.jets[0].y==-78&&Mathf.Abs(starts[0].z+103.2f)<.01f);
             StartRound(0);a=g.boats[0];b=g.boats[1];
             Place(a,here,Vector3.forward);Place(b,here+V(2,4.4f),Vector3.left);
             g.testInput=new Helm{fire=true};yield return new WaitForSeconds(.13f);g.testInput=default;

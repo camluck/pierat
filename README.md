@@ -6,6 +6,18 @@ A six-boat, 90-second fight. Smack a rival with a spring glove, toss a pie after
 
 Press **Enter** and hold **W**. Use **F** for the Haymaker, **Q** to swap to the cheese gun, **R** to throw a pie and **V** to follow a rival through a pass.
 
+## Pick your opening
+
+![The opening run with the purple weapon crate on the left, the boost swirl on the right and a rival 223 meters ahead](Gallery/Broadside-Approach.png)
+
+Broadside now gives you **416 meters** of water across the arena. The closest possible neighbor starts 54 meters away. Your first rival starts 316 meters straight ahead. The distance marker tracks the approach until you reach pie range.
+
+- **Straight ahead** — Hold **W** to pick up your third pie. Watch the distance and lead the first pass.
+- **Left** — Cut toward the purple crate for a new weapon before the first exchange.
+- **Right** — Ride the swirl to beat a rival to the crossing or swing wide around the island.
+
+Bots start in separate lanes and make wider turns after a close pass. If you sink, the game looks for clear water away from other boats, reefs and traps. Boat speed and weapon range stay the same. The other modes keep the original 279.5-meter arena.
+
 | Wind up | Follow through | Ride the eruption |
 | --- | --- | --- |
 | ![The spring glove launches another skiff for 20 points](Gallery/Broadside-Glove.png) | ![A thrown pie connects for a two-hit chain](Gallery/Broadside-Splat.png) | ![Two skiffs rise above the exploding center ring](Gallery/Broadside-Blowhole.png) |

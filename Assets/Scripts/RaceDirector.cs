@@ -18,7 +18,8 @@ namespace Regatta
         public Glasshouse glass;
         // A shared set of water coordinates drives the shader, map, spray
         // and physics. Activation is visual, so a following boat can chain too.
-        public readonly Vector4[] jets={
+        [System.NonSerialized] public Vector4[] jets;
+        readonly Vector4[] classicJets={
             new Vector4(0,-78,4.4f,0), new Vector4(0,65,4.4f,0),
             new Vector4(-59,-88.6f,4.4f,0),new Vector4(59,88.6f,4.4f,0),
             new Vector4(-59,88.6f,4.4f,0),new Vector4(59,-88.6f,4.4f,0),
@@ -94,6 +95,8 @@ namespace Regatta
         public void Home(){Release();SetPage(Page.Home);}
         public void StartGame(){
             Release();foyer.SetActive(false);
+            Course.SelectLayout(broadside);
+            jets=broadside?battleJets:classicJets;
             time=dive=0;zone=0;future=Random.Range(1,8);move=45;bite=0;winner=-1;
             left=broadside?90:rush?60:120;countdown=practice?.62f:2.75f;beat=4;
             humans=solo?1:crewSize;

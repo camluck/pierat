@@ -40,7 +40,19 @@ namespace Regatta {
             }
             if(!v.rival||b.dead>0||v.rival.dead>0)return;
             Vector3 p=cam.WorldToViewportPoint(v.rival.p);
-            if(p.z>0&&p.x>.055f&&p.x<.945f)return;
+            if(p.z>0&&p.x>.055f&&p.x<.945f){
+                // A single long-range bearing keeps the opening water legible.
+                // The normal hull tag takes over inside weapon range.
+                float range=Course.Dist(b.p,v.rival.p);
+                if(range>46 && p.y>.18f && p.y<.85f && g.time>.65f){
+                    float x=Clamp(p.x*w,split?98:247,w-103);
+                    float y=Clamp((1-p.y)*h-57,144,h*.55f);
+                    Cut(x,y,150,30,scan);
+                    Tag(v.rival.nick+"    "+RoundToInt(range)+" m",x,y,15,frost);
+                    Mark("vector",x,y+22,15,gold,-90);
+                }
+                return;
+            }
             bool right=cam.transform.InverseTransformPoint(v.rival.p).x>=0;
             float edge=right?w-55:55;
             Mark("vector",edge,h*.48f,34,navy,right?0:180);

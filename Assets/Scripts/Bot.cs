@@ -102,6 +102,15 @@ namespace Regatta
         // break clear. Give the other skipper a chance to turn and retaliate.
         void PickPass(Skiff b,RaceDirector g)
         {
+            // Sail the open channel before cutting across. Human pilots can
+            // leave their lane or boost early and still be attacked normally.
+            if(g.time<4.2f){
+                quarry=g.Opposite(b.id);
+                destination=RaceDirector.LaunchPoint(b.id);
+                destination.z*=-.45f;
+                chaseUntil=6.4f;
+                return;
+            }
             if(g.time<peelUntil){destination=peelPoint;return;}
             if(!quarry || quarry.dead>0 || quarry.guard>0 || g.time>=chaseUntil) {
                 float best=float.PositiveInfinity;
@@ -116,18 +125,18 @@ namespace Regatta
                         if(boat.bot.quarry==rival && boat.bot.chaseUntil>g.time)hunters++;
                     }
                     // A free rival usually beats even a nearby, marked leader.
-                    float cost=Cost(b,rival.p)+hunters*54f+Sample()*6f;
+                    float cost=Cost(b,rival.p)+hunters*92f+Sample()*6f;
                     if(lead>0 && rival.score==lead)cost-=b.id%3==0?16:8;
-                    if(g.boats.Length>2)cost+=Max(0,Course.Flat(rival.p).magnitude-39f)*.6f;
+                    if(g.boats.Length>2)cost+=Max(0,Course.Flat(rival.p).magnitude-Course.radius*.75f)*.6f;
                     if(cost<best){best=cost;quarry=rival;}
                 }
                 chaseUntil=g.time+1.7f+Sample()*1.1f;
             }
-            if(!quarry){destination=Course.Dir(65*b.id)*9;return;}
+            if(!quarry){destination=Course.Dir(65*b.id)*(Course.radius*.45f);return;}
             float range=Course.Dist(b.p,quarry.p);
             // Bold skippers take the launch if they can reach the visible
             // warning ring. The rest stay on course to catch the landing.
-            if(b.id%2==0 && g.blowIn<RaceDirector.BlowWarning && range>9
+            if(g.time>8 && b.id%3==0 && g.blowIn<RaceDirector.BlowWarning && range>9
                && Course.Flat(b.p).magnitude<RaceDirector.BlowRadius+g.blowIn*14){
                 destination=Course.Dir(65*b.id)*3;
                 return;
@@ -138,9 +147,9 @@ namespace Regatta
             destination=Vector3.ClampMagnitude(Course.Flat(quarry.p)+velocity*leadTime,Course.radius-4);
             if(range<4.8f || (range<9 && b.shock>.45f)){
                 var side=Course.V(b.f.z,-b.f.x)*(b.id%2==0?1:-1);
-                var escape=Course.Flat(b.p)+b.f*15+side*8;
-                peelPoint=Vector3.ClampMagnitude(escape,Max(35,Course.Flat(b.p).magnitude-9));
-                peelUntil=g.time+.47f+.32f*Sample();
+                var escape=Course.Flat(b.p)+b.f*26+side*16;
+                peelPoint=Vector3.ClampMagnitude(escape,Course.radius-12);
+                peelUntil=g.time+1.05f+.47f*Sample();
                 chaseUntil=0;quarry=null;destination=peelPoint;
                 return;
             }
@@ -390,7 +399,7 @@ namespace Regatta
                 random=(uint)(71+b.id*173);
                 lane=((b.id*5)%7-3)*.43f;
                 triggerDelay=.5f;
-                if(g.broadside)nextPie=.84f+.19f*(b.id%5);
+                if(g.broadside){nextPie=.84f+.19f*(b.id%5);nextBurst=3+.21f*(b.id%4);}
             }
             var h=new Helm();
             jumpDelay-=dt;
