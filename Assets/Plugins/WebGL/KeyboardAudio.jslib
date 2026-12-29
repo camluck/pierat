@@ -1,6 +1,10 @@
 // Unity already unlocks Web Audio on touch and mouse events.
 // Also allow a keyboard-first launch and resuming with P.
 mergeInto(LibraryManager.library, {
+  PieRat_ShowControls: function (combat) {
+    var strip = document.getElementById('bindings');
+    if (strip) strip.classList.toggle('classic', !combat);
+  },
   PieRat_UnlockOnKey__deps: ['$WEBAudio'],
   PieRat_UnlockOnKey: function () {
     function unlock(event) {

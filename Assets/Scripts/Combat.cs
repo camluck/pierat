@@ -9,7 +9,7 @@ namespace Regatta
     {
         public class Drop { public Transform tr; public int owner; public float born; public Rigidbody body; }
         [System.NonSerialized] public List<Drop> drops=new List<Drop>();
-        class Shot {public bool aerial;public Skiff owner;public Rigidbody rb;public float born;}
+        internal class Shot {public bool aerial;public Skiff owner;public Rigidbody rb;public float born;}
         List<Shot> shots=new List<Shot>();
         readonly float[,] ramAgain=new float[8,8],bladeAgain=new float[8,8];
         void Scatter(Skiff b,int count,Vector3 dir){
@@ -87,8 +87,57 @@ namespace Regatta
             if(toB>0)Hurt(b,a,toB,dir,true);
             if(toA>0)Hurt(a,b,toA,-dir,true);
         }
+        static float ShotSpeed(Skiff a)=>49+a.speed*.42f;
+
+        // One solution for the sight and the trigger. Lead a visible boat only
+        // if we can intercept inside the forward arc. No steering after launch.
+        internal Vector3 GunAim(Skiff a,out float range,out bool assisted){
+            var top=a.p+Vector3.up;
+            Vector3 aim=a.f;
+            range=38;assisted=false;
+            float speed=ShotSpeed(a),best=.96f;
+            foreach(var b in boats){
+                if(b==a||b.dead>0||b.guard>0)continue;
+                Vector3 d=b.p-a.p;
+                if(d.sqrMagnitude>46*46)continue;
+                float dot=Vector3.Dot(a.f,d.normalized);
+                if(dot<best||Physics.Linecast(top,top+d,1<<terrain))continue;
+                var v=b.rb.linearVelocity;
+                // Solve |d + vt| = muzzle offset + speed*t for positive t.
+                float c=d.sqrMagnitude-2.7f*2.7f;
+                float r=Vector3.Dot(d,v)-2.7f*speed;
+                float f=speed*speed-v.sqrMagnitude;
+                if(f<=0)continue;
+                float t=c>0?(r+Sqrt(r*r+f*c))/f:0;
+                Vector3 lead=d+v*t;
+                if(t>1.22f||Vector3.Dot(a.f,lead.normalized)<.94f||
+                   Physics.SphereCast(top,.46f,lead.normalized,out _,lead.magnitude,1<<terrain))continue;
+                best=dot;assisted=true;range=lead.magnitude;aim=lead.normalized;
+            }
+            return aim;
+        }
+        // Dedicated primary fire must never switch or animate the mounted tool.
+        internal void Shoot(Skiff a){
+            a.ready[1]=time+Skiff.cooldown[1];
+            if(a.weapon==1)a.Strike();
+            LaunchShot(a,GunAim(a,out _,out _));
+        }
+        void LaunchShot(Skiff a,Vector3 aim){
+            Vector3 top=a.p+Vector3.up;
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name="Sharp cheddar";
+            go.transform.SetParent(match.transform,false);go.transform.localScale=new Vector3(.56f,.52f,.8f);
+            go.transform.position=top+aim*2.7f;go.transform.rotation=Quaternion.LookRotation(aim);
+            go.GetComponent<Collider>().enabled=false;
+            var mr=go.GetComponent<MeshRenderer>();mr.sharedMaterial=look.Solid;
+            var block=new MaterialPropertyBlock();block.SetColor("_Tint",new Color(1,.56f,.015f));mr.SetPropertyBlock(block);
+            var body=go.AddComponent<Rigidbody>();body.useGravity=false;body.linearVelocity=aim*ShotSpeed(a);
+            body.angularVelocity=new Vector3(0,3,5);shots.Add(new Shot{owner=a,aerial=a.p.y>=1.5f,rb=body,born=time});
+            fx.Pop("cheese",go.transform.position,a.id);
+            a.rb.AddForce(-a.f*.68f,ForceMode.VelocityChange);
+        }
         public void Fire(Skiff a){
             int n=a.weapon;
+            if(broadside&&a.bot==null&&n==1){Shoot(a);return;}
             a.ready[n]=time+Skiff.cooldown[n];a.Strike();
             Vector3 bow=a.f,top=a.p+Vector3.up;
             Vector3 aim=bow;float best=.886f;Skiff lockOn=null;
@@ -105,15 +154,7 @@ namespace Regatta
                     Vector3 predicted=lockOn.p-a.p+lockOn.rb.linearVelocity*Dist(a.p,lockOn.p)/51;
                     aim=Vector3.RotateTowards(bow,predicted.normalized,.235f,0);
                 }
-                var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name="Sharp cheddar";
-                go.transform.SetParent(match.transform,false);go.transform.localScale=new Vector3(.56f,.52f,.8f);
-                go.transform.position=top+aim*2.7f;go.transform.rotation=Quaternion.LookRotation(aim);
-                go.GetComponent<Collider>().enabled=false;
-                var mr=go.GetComponent<MeshRenderer>();mr.sharedMaterial=look.Solid;
-                var block=new MaterialPropertyBlock();block.SetColor("_Tint",new Color(1,.56f,.015f));mr.SetPropertyBlock(block);
-                var body=go.AddComponent<Rigidbody>();body.useGravity=false;body.linearVelocity=aim*(49+a.speed*.42f);
-                body.angularVelocity=new Vector3(0,3,5);shots.Add(new Shot{owner=a,aerial=a.p.y>=1.5f,rb=body,born=time});
-                fx.Pop("cheese",top,a.id);a.rb.AddForce(-bow*.68f,ForceMode.VelocityChange);return;
+                LaunchShot(a,aim);return;
             }
             if(n==5){
                 fx.Pop("hook",top,a.id);
@@ -143,7 +184,11 @@ namespace Regatta
             }
             for(int i=shots.Count-1;i>=0;i--){
                 var s=shots[i];var p=s.rb.position;bool clear=time-s.born>1.22f;
-                if(Physics.SphereCast(p,.46f,s.rb.linearVelocity.normalized,out var h,s.rb.linearVelocity.magnitude*dt+.1f,(1<<terrain)|(1<<hull))){
+                // On the first tick include the gap between the hull and the
+                // muzzle so a boat alongside or the lip of a reef stops a shot.
+                float gap=broadside&&s.born==time?2.7f:0;
+                var dir=s.rb.linearVelocity.normalized;
+                if(Physics.SphereCast(p-dir*gap,.46f,dir,out var h,gap+s.rb.linearVelocity.magnitude*dt+.1f,(1<<terrain)|(1<<hull))){
                     if(h.rigidbody&&h.rigidbody.TryGetComponent<Skiff>(out var other)){
                         if(other!=s.owner){Hurt(other,s.owner,14,s.rb.linearVelocity.normalized*6+Vector3.up*2,false,1,s.aerial);clear=true;}
                     }else clear=true;

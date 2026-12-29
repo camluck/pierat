@@ -51,6 +51,38 @@ namespace Regatta
         public Vector3 hook;
         public Skiff hooked;
         [System.NonSerialized] public Helm cmd;
+        // Update can see both edges between physics ticks. Only buffer a
+        // fresh press, never the last frame of held automatic fire.
+        const float PressWindow=.12f;
+        float shotUntil=-1,toolUntil=-1,pieUntil=-1;
+        public void ClearInput(){
+            cmd=default;
+            shotUntil=toolUntil=pieUntil=-1;
+        }
+        public void ApplyInput(Helm input){
+            if(dead>0)return;
+            if(input.change==0)input.change=cmd.change;
+            if(input.shootDown)shotUntil=g.time+PressWindow;
+            if(input.fireDown)toolUntil=g.time+PressWindow;
+            if(input.pie)pieUntil=g.time+PressWindow;
+            cmd=input;
+        }
+        void UseWeapons(){
+            if((cmd.fire||toolUntil>=g.time)&&ready[weapon]<=g.time){
+                g.Fire(this);
+                toolUntil=-1;
+                if(weapon==1)shotUntil=-1;
+            }
+            if(!g.broadside||bot!=null)return;
+            if((cmd.shoot||shotUntil>=g.time)&&ready[1]<=g.time){
+                g.Shoot(this);
+                shotUntil=-1;
+            }
+            if(pieUntil>=g.time&&g.volleys[id].reload<=g.time){
+                pieUntil=-1;
+                g.Fling(this);
+            }
+        }
         public Rigidbody rb;
         public GameObject rig;
         [System.NonSerialized] public Bot bot;
@@ -110,6 +142,7 @@ namespace Regatta
             Spawn(false);
         }
         public void Spawn(bool revive=true){
+            if(g.broadside)ClearInput();
             Vector3 start=starts[id],dir=Dir((new float[]{0,-2,2,26,-26,180,180,180})[id]);
             if(g.broadside){
                 dir=id%2==0?Vector3.forward:Vector3.back;
@@ -134,6 +167,7 @@ namespace Regatta
             for(int i=0;i<6;i++){ready[i]=0;tray[i].SetActive(false);}visible=0;
         }
         public void Down(){
+            if(g.broadside)ClearInput();
             dead=g.broadside?1.15f:t.sinkDelay;rb.linearVelocity=rb.angularVelocity=Vector3.zero;rb.detectCollisions=false;rb.isKinematic=true;
             rig.SetActive(false);tools[weapon].SetActive(false);foreach(var x in tray)x.SetActive(false);cord.enabled=false;
             currentTime=0;jetDelay=active=0;reel=0;boost=slide=false;
@@ -187,7 +221,7 @@ namespace Regatta
             active-=dt;reel-=dt;
             if(cmd.jump)buffer=.115f;else buffer-=dt;cmd.jump=false;
             if(cmd.change!=0){Cycle(cmd.change);cmd.change=0;}
-            if(cmd.fire&&ready[weapon]<=g.time)g.Fire(this);
+            UseWeapons();
             if(reel>0){
                 if(hooked!=null){hook=hooked.p+up;if(hooked.dead>0)reel=0;}
                 var tug=hook-p;

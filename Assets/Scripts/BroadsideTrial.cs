@@ -143,6 +143,66 @@ namespace Regatta
             Time.timeScale=3;
             return a;
         }
+        IEnumerator Guns(){
+            StartRound(4);
+            var a=g.boats[0];var b=g.boats[1];
+            var here=V(-12,-5,.05f);
+            Place(a,here,Vector3.forward);Place(b,here+V(2,21),Vector3.back);
+            // Model a down and up between physics ticks. A pause must flush
+            // every pending attack, even when it ends before the next tick.
+            int cargo=a.cargo;
+            a.ApplyInput(new Helm{shootDown=true,fireDown=true,pie=true});
+            g.SetPage(Page.Pause);g.SetPage(Page.Run);
+            yield return new WaitForSeconds(.85f);
+            Check("pause clears pending attacks",a.ready[0]==0&&a.ready[1]==0&&a.cargo==cargo);
+            a.ApplyInput(new Helm{shootDown=true});a.ApplyInput(default);
+            yield return new WaitForSeconds(.068f);
+            Check("quick shot keeps Haymaker equipped and ready",a.weapon==0&&a.ready[0]==0&&a.ready[1]>g.time);
+            yield return new WaitForSeconds(.13f);
+            yield return Frame("Fire");
+            yield return new WaitForSeconds(.35f);
+            Check("single shot hits once at range",b.hp==86&&a.hits==1&&a.score==14);
+
+            // A guarding target would conceal a duplicate impact. Count live
+            // projectiles before even the first one can reach the other boat.
+            Place(b,here+V(0,41),Vector3.back);
+            a.Equip(1);g.testInput=new Helm{fire=true,shoot=true};
+            yield return new WaitForSeconds(.54f);g.testInput=default;
+            int rounds=0;
+            foreach(var body in a.transform.parent.GetComponentsInChildren<Rigidbody>())
+                if(body.name=="Sharp cheddar")rounds++;
+            float ready=a.ready[1];
+            Record($"GUN rounds={rounds} ready={ready:F3} t={g.time:F3}");
+            Check("held primary and equipped gun share one cadence",a.weapon==1&&rounds==3);
+            yield return new WaitForSeconds(.28f);
+            Check("release stops the burst",a.ready[1]==ready);
+            a.Equip(0);
+            a.ApplyInput(new Helm{pie=true});a.ApplyInput(default);
+            yield return new WaitForSeconds(.93f);
+            Check("secondary press spends one pie",cargo>0&&a.cargo==cargo-1&&a.ready[0]==0);
+
+            StartRound(4);
+            a=g.boats[0];b=g.boats[1];
+            Place(a,here,Vector3.forward);Place(b,here+V(-2,23),Vector3.right);
+            b.rb.linearVelocity=Vector3.right*13;
+            var lead=g.GunAim(a,out float range,out bool assisted);
+            Check("sight leads across the bow",assisted&&lead.x>.08f&&range>22);
+            a.ApplyInput(new Helm{shootDown=true});
+            yield return new WaitForSeconds(.62f);
+            Check("shot intercepts a moving skiff",b.hp==86);
+            Place(a,V(69,-88,.05f),Vector3.forward);
+            Place(b,V(69,-51,.05f),Vector3.back);
+            g.GunAim(a,out _,out bool throughRock);
+            int hp=b.hp;
+            a.ApplyInput(new Helm{shootDown=true});
+            yield return new WaitForSeconds(.92f);
+            Check("palm island blocks assist and damage",!throughRock&&b.hp==hp);
+            Place(a,here,Vector3.forward);Place(b,here+V(0,4.33f),Vector3.back);
+            a.ApplyInput(new Helm{shootDown=true});
+            yield return new WaitForSeconds(.058f);
+            Check("point blank shot sweeps from inside the muzzle",b.hp==hp-14);
+            g.Home();yield return null;
+        }
         IEnumerator Coast(){
             // A live full-speed transfer. A swept center line and personal
             // lockout prevent a parked boat from farming the passage.
@@ -196,7 +256,10 @@ namespace Regatta
             Record($"TRANSFER rail={loop.rail} pos={loop.p} links={g.links[0]} score={loop.score}");
             Check("through the gold arch and on to the next rail",transfer);
             if(transfer){
-                yield return new WaitForSeconds(.85f);
+                yield return new WaitForSeconds(.75f);
+                loop.ApplyInput(new Helm{shootDown=true});
+                yield return new WaitForSeconds(.10f);
+                Check("shooting keeps the grind",loop.rail==2&&loop.ready[1]>g.time);
                 g.testInput=new Helm{gas=1,turn=-1,jump=true};
                 yield return new WaitForSeconds(.25f);
                 Check("jump input breaks a rail chain",loop.rail==0&&!loop.wet);
@@ -306,6 +369,7 @@ namespace Regatta
             Check("shared first place, distinct rows, next place fourth",shared&&Deck.PlaceFor(g.boats,g.boats[1],out row)==4&&row==3);
             Check("clock ignores fractional tick after horn",Deck.Elapsed(120.004f)=="2:00"&&Deck.Elapsed(90.007f)=="1:30");
             g.Home();yield return null;
+            yield return Guns();
             yield return Coast();
             Check("no exceptions",exceptions==0);
             Record($"RESULT {checks-failures}/{checks} passed, {failures} failed");

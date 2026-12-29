@@ -245,7 +245,8 @@ namespace Regatta
             Section("PILOT GUIDE",l,y-341);
             Left(g.broadside?"HIT HARD. FLY HIGH.":g.race?"RACE THROUGH THE GATES":g.practice?"FREE PLAY":"COLLECT. STEAL. DELIVER.",l,y-284,57,frost,true);
             Left(g.broadside?"1 point per hull damage. +25 for a sink. +10 for a hit launched in the air.":g.race?"Cross nine gates in order on each lap. Hit the mint rails for a fast route along the outside.":g.practice?Mission:"Carry up to six pies. Cross the gold ring to score. Every 10 damage spills a pie.",l,y-220,21,dim);
-            string[] controls={"ACTION","Throttle / reverse","Turn / air steer","Boost / slide","Jump / dodge","Fire / switch","Rear / target cam"};
+            if(g.broadside)Left("Steer to aim. Hold left click or G to shoot. Pilot two holds L. A gold sight leads the target.",l,y-184,19,cream);
+            string[] controls={"ACTION","Throttle / reverse","Turn / air steer","Boost / slide","Jump / dodge",g.broadside?"Use tool / switch":"Fire / switch","Rear / target cam"};
             string[] one={"PILOT ONE","W   /   S","A   /   D","Shift   /   E","Space twice","F   /   Q","C   /   V"};
             string[] two={"PILOT TWO","Up   /   Down","Left   /   Right","Slash   /   Period","Comma twice","M   /   N","B   /   J"};
             string[] pad={"GAMEPAD","Left stick","Left stick","B   /   LB","Y twice","A   /   RB","X   /   LS"};
@@ -258,7 +259,7 @@ namespace Regatta
                 Left(pad[i],l+894,h,z,i==0?aqua:frost);
             }
             if(g.broadside){
-                Left("Pies",l,y+184,19,gold);Left("R  /  K  /  Right stick click     Throw a pie. Collect up to three as ammo.",l+120,y+184,19,frost);
+                Left("Pies",l,y+184,19,gold);Left("Right click or R   /   K   /   Right stick click     Throw one pie. Carry up to three.",l+120,y+184,19,frost);
                 Left("Rings",l,y+218,19,gold);Left("Pass through for +20, repairs and ammo. Gold pays +55 and moves every 15s.",l+120,y+218,19,frost);
                 Left("Rail link",l,y+252,19,gold);Left("Grind 32 m and reach a ring within 5s of leaving the rail for +20 more.",l+120,y+252,19,frost);
             }else{

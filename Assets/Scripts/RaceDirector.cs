@@ -81,7 +81,18 @@ namespace Regatta
             if(!sessionMute)PlayerPrefs.SetInt("Mute",muted?1:0);
             PlayerPrefs.SetInt("Rudder",handling);PlayerPrefs.SetInt("Coach",hints?1:0);PlayerPrefs.Save();
         }
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void PieRat_ShowControls(int combat);
+#endif
+        bool menuClick;
         public void SetPage(Page p){
+#if UNITY_WEBGL && !UNITY_EDITOR
+            PieRat_ShowControls(broadside?1:0);
+#endif
+            if(p==Page.Grid||p==Page.Run&&page==Page.Pause)menuClick=Input.GetMouseButton(0);
+            if(broadside&&p!=Page.Run&&boats!=null)
+                foreach(var b in boats)if(b)b.ClearInput();
             page=p;Time.timeScale=p==Page.Run?1:0;
             Cursor.visible=p!=Page.Run&&p!=Page.Grid;
             sound.Apply();
@@ -103,6 +114,7 @@ namespace Regatta
             match=new GameObject(stage==0?"Sunstroke Cay":"Tub Trouble");
             look=match.AddComponent<TideLook>();look.Initialize(stage==1);
             fx=match.AddComponent<Juice>();fx.Initialize(look.Solid,look.Foam);
+            if(broadside)fx.tracers=shots;
             sound.Begin(fx);
             course=new Course(match.transform,look,stage==1,race,tune);
             glass=null;
@@ -137,10 +149,13 @@ namespace Regatta
             if(Input.GetKeyDown(KeyCode.H)){hints=!hints;Save();}
             if(humans==1&&Input.GetKeyDown(KeyCode.M)){muted=!muted;Save();sound.Navigate(2);}
             if(practice&&Input.GetKeyDown(KeyCode.R))boats[0].Spawn();
+            if(!Input.GetMouseButton(0)||Input.GetMouseButtonDown(0))menuClick=false;
             for(int i=0;i<humans;i++){
                 var b=boats[i];int pad=padCount==1&&humans==2?i-1:i<padCount?i:-1;
-                b.cmd=Helm.Read(i,pad,b.cmd.jump);
-                if(broadside&&page==Page.Run&&(Input.GetKeyDown(i==0?KeyCode.R:KeyCode.K)||(pad>=0&&Input.GetKeyDown((KeyCode)((int)KeyCode.Joystick1Button9+pad*20)))))Fling(b);
+                var input=Helm.Read(i,pad,b.cmd.jump,broadside);
+                if(i==0&&menuClick)input.shoot=false;
+                if(broadside&&page==Page.Run)b.ApplyInput(input);
+                else b.cmd=input;
                 if(Input.GetKeyDown(i==0?KeyCode.V:KeyCode.J)||(pad>=0&&Input.GetKeyDown((KeyCode)((int)KeyCode.Joystick1Button8+pad*20))))b.lockCam=!b.lockCam;
                 if(i==0)for(int w=0;w<6;w++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+w)))b.Equip(w);
             }

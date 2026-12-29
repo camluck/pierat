@@ -5,8 +5,8 @@ namespace Regatta {
         void Magazine(Skiff b,float x){
             float wait=g.volleys[b.id].reload-g.time;
             Plate(x,114,260,44,scan,6);
-            Keycap(b.id==0?"R":"K",x-97,114);
-            Left("THROW",x-69,114,14,cream);
+            Keycap(b.id==0?"RMB":"K",x-95,114,48);
+            Left("THROW",x-61,114,14,cream);
             for(int i=0;i<3;i++){
                 float dx=x+15+i*39;
                 if(i<b.cargo)Icon("pie",dx,113,37);
@@ -14,7 +14,26 @@ namespace Regatta {
             }
             if(wait>0)Bar(x+54,133,114,3,1-wait/.82f,gold,1);
         }
+        void Sight(Skiff b,Camera cam,float w,float h){
+            if(b.dead>0||b.cmd.rear)return;
+            var dir=g.GunAim(b,out float range,out bool assisted);
+            var q=cam.WorldToViewportPoint(b.p+Vector3.up+dir*range);
+            if(q.z<=0||q.x<.08f||q.x>.92f||q.y<.24f||q.y>.84f)return;
+            float x=q.x*w,y=(1-q.y)*h;
+            float spread=(assisted?20:14)+7*Clamp01((b.ready[1]-g.time-.085f)/.15f);
+            Color tint=assisted?gold:frost;
+            // A small outlined sight remains visible against white surf.
+            Plate(x,y,8,8,navy,4);Plate(x,y,4,4,tint,2);
+            for(int d=-1;d<=1;d+=2){
+                float dx=x+d*spread;
+                Plate(dx,y,15,7,navy,2);Plate(dx,y,12,4,tint,1);
+                if(assisted){
+                    Plate(x,y+d*spread,7,15,navy,2);Plate(x,y+d*spread,4,12,tint,1);
+                }
+            }
+        }
         void Fight(Skiff b,Camera cam,float w,float h){
+            Sight(b,cam,w,h);
             var v=g.volleys[b.id];
             float age=g.time-v.last;
             if(age<.78f){

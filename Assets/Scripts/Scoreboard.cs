@@ -98,7 +98,14 @@ namespace Regatta {
             Icon(""+n,75,y-3,74);
             Left(Skiff.mounts[n].ToUpperInvariant(),119,y-22,25,frost,true);
             Bar(196,y+1,154,5,1-cool,cool>0?alarm:aqua,1);
-            Left(i==0?"F   Fire       Q   Swap":"M   Fire       N   Swap",119,y+20,15,dim);
+            if(g.broadside){
+                Left(i==0?"F   Use       Q   Swap":"M   Use       N   Swap",119,y+20,15,dim);
+                Plate(164,y-66,266,39,scan,6);
+                Keycap(i==0?"LMB":"L",70,y-66,48);
+                Left("SHOOT",107,y-66,15,frost);
+                float load=1-Clamp01((b.ready[1]-g.time)/Skiff.cooldown[1]);
+                Bar(228,y-66,92,5,load,load<1?gold:aqua,1);
+            }else Left(i==0?"F   Fire       Q   Swap":"M   Fire       N   Swap",119,y+20,15,dim);
             float x=w-150;
             Plate(x,y,238,92,scan,7);
             Left(""+RoundToInt(b.speed*3.6f),x-101,y-24,41,frost,true);

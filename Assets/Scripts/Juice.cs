@@ -58,6 +58,7 @@ namespace Regatta
         uint rng = 1872481;
         Transform root;
         Draw lit, wash;
+        internal System.Collections.Generic.List<RaceDirector.Shot> tracers;
 
         float Random01()
         {
@@ -125,6 +126,13 @@ namespace Regatta
             for (int i=0;i<hulls.Length;i++) if (hulls[i].model) DrawHull(hulls[i],dt,i);
             for (int i=0;i<pool.Length;i++)
                 if (pool[i].life > 0) DrawBit(ref pool[i],dt);
+            if(tracers!=null)foreach(var shot in tracers){
+                var tip=shot.rb.position;
+                var tail=tip-shot.rb.linearVelocity*.085f;
+                var side=Vector3.Cross(Vector3.up,shot.rb.linearVelocity).normalized;
+                wash.Ribbon(tip,tail,side*.33f,side*.04f,Butter,Fade(Mango,0));
+                wash.Ribbon(tip,tail,Vector3.up*.24f,Vector3.up*.035f,Butter,Fade(Mango,0));
+            }
             wash.Upload(); lit.Upload();
         }
 
@@ -396,6 +404,7 @@ namespace Regatta
                 case "move": Splash(where,25,1.1f); Ring(where,7.8f,Mango,.78f); break;
                 case "danger": Ring(where,4.15f,Punch,.69f); break;
                 case "rail": Burst(where,14,Kind.Flare,.91f); break;
+                case "cheese": if(tracers!=null)Burst(where,6,Kind.Flare,.65f); break;
                 case "urchin": Burst(center,9,Kind.Flare,.9f); break;
                 case "rotor": if (where.y<1) Splash(where,19,.83f); break;
                 case "dodge": Burst(center,7,Kind.Flare,.64f); break;
