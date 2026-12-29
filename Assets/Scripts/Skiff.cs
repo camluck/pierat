@@ -229,25 +229,17 @@ namespace Regatta
                 lastWet=g.time;freeFall=0;canDodge=true;
             }else freeFall+=dt;
             // Assist a directional rail entry. The spring never writes the transform.
-            if(rail==0&&railLock<=0&&speed>8&&flip<=0&&Abs(p.x)>34*scale){
-                int s=p.x<0?1:-1;float u=(s*p.z/scale+30)/60f;
-                float u0=Clamp01(u);
-                var tangent=Tangent(u0,s);
-                float end=Min(u0,1-u0)*60*scale;
-                float align=Abs(Vector3.Dot(tangent,v.normalized));
-                // The flared entrances are forgiving, but crossing under a
-                // high rail or skimming across it will never pull the boat up.
-                float catchRange=end<7?3.15f:2.20f;
-                Vector3 span=Rail(u0,s)-p;
-                if(u>=0&&u<=1&&span.sqrMagnitude<catchRange*catchRange&&span.y<2.25f&&align>.63f){
-                    currentTime=0;rail=s;railDir=Sign(Vector3.Dot(v,tangent));g.fx.Pop("rail",p,id);
-                    grindMetres=0;grindStart=g.time;until=0;
-                }
+            if(rail==0&&railLock<=0&&speed>8&&flip<=0&&RailLines.Catch(p,v,out int track,out float heading)){
+                currentTime=0;rail=track;railDir=heading;g.fx.Pop("rail",p,id);
+                grindMetres=0;grindStart=g.time;until=0;
             }
             if(rail!=0){
-                float u=(rail*p.z/scale+30)/60f;Vector3 tangent=Tangent(u,rail)*railDir;
+                float u=RailLines.Parameter(p,rail);
+                Vector3 tangent=Tangent(u,rail)*railDir;
                 Vector3 offset=Vector3.ProjectOnPlane(Rail(u,rail)+up*.85f-p,tangent);
                 grindMetres+=Max(0,Vector3.Dot(v,tangent))*dt;
+                // At the mouth, lateral drift can project a few centimetres
+                // past the end. Release only if travelling out of that end.
                 if(buffer>0||offset.magnitude>3.85f||(railDir>0?u>1:u<0)){
                     bool pop=buffer>0;
                     var line=Flat(tangent).normalized;

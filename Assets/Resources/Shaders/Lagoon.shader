@@ -15,7 +15,7 @@ Shader "Regatta/Lagoon"
         float4x4 _WashView;
         float _WashAmount;
         sampler2D _WashMap;
-        float4 _Goal, _Pilots[8], _Shoals[9], _Basin;
+        float4 _Goal, _Pilots[8], _Shoals[12], _Basin;
         // Shared by camera depth, shadow and color passes. Keep the peak
         // displacement under .08 so pickups and breaking spray stay visible.
         float swell(float2 p, float t)
@@ -198,7 +198,7 @@ Shader "Regatta/Lagoon"
                 float caustic=prStripe(abs(a-.47)-abs(b-.5)*.37,.004,.013+aa);
 
                 float shore=100.;
-                [unroll]for(int j=0;j<9;j++)
+                [unroll]for(int j=0;j<12;j++)
                 {
                     float4 rock=_Shoals[j];
                     shore=min(shore,length(p-rock.xy)-rock.z);

@@ -15,7 +15,8 @@ namespace Regatta
             sea=Rgb(0,181,157), ice=Rgb(201,255,248), chalk=Rgb(255,253,230);
         static Color32 Rgb(byte r,byte g,byte b)=>new Color32(r,g,b,255);
         static readonly Vector3 Up=Vector3.up;
-        readonly Transform[] lights=new Transform[4];
+        Transform[] lights;
+        int[] lanes;
         readonly List<Mesh> meshes=new List<Mesh>(3);
         readonly List<GameObject> parts=new List<GameObject>(6);
         float clock;
@@ -24,13 +25,16 @@ namespace Regatta
         {
             if(meshes.Count!=0 || !solid)return;
             var model=new MeshBuilder();
-            for(int side=-1;side<=1;side+=2)
+            lanes=RailLines.Ids;
+            lights=new Transform[lanes.Length*2];
+            foreach(int side in lanes)
             {
                 Spine(model,side);
-                for(int i=1;i<10;i++)Pier(model,side,i*.1f);
+                int spans=Course.Wide?(side<=4?7:4):10;
+                for(int i=1;i<spans;i++)Pier(model,side,(float)i/spans);
                 Entry(model,side,false);
                 Entry(model,side,true);
-                var track=model.Bake(side<0?"East rail":"West rail");
+                var track=model.Bake(Course.Wide?(side<=4?"Coast rail ":"Cutback rail ")+side:side<0?"East rail":"West rail");
                 meshes.Add(track);
                 Mount(track,solid,true);
             }
@@ -48,7 +52,7 @@ namespace Regatta
             }
             var streak=model.Bake("Runner lights");
             meshes.Add(streak);
-            for(int i=0;i<4;i++)lights[i]=Mount(streak,solid,false);
+            for(int i=0;i<lights.Length;i++)lights[i]=Mount(streak,solid,false);
             Animate();
         }
         Transform Mount(Mesh mesh,Material solid,bool cast)
@@ -67,15 +71,15 @@ namespace Regatta
         }
         void Update()
         {
-            if(!lights[0] || Time.deltaTime<=0)return;
+            if(lights==null || !lights[0] || Time.deltaTime<=0)return;
             clock+=Time.deltaTime;
             Animate();
         }
         void Animate()
         {
-            for(int i=0;i<4;i++)
+            for(int i=0;i<lights.Length;i++)
             {
-                int side=i<2?-1:1;
+                int side=lanes[i/2];
                 bool reverse=(i&1)!=0;
                 float phase=Repeat(.18f+clock*.28f+.36f*(i/2),1f);
                 float progress=.019f+.464f*phase;
@@ -100,7 +104,7 @@ namespace Regatta
 
         static void Spine(MeshBuilder m,int side)
         {
-            const int steps=144;
+            int steps=Course.Wide?(side<=4?72:52):144;
             var current=new Vector3[profile.Length];
             var previous=new Vector3[profile.Length];
             Vector3 last=Vector3.zero, lastRight=Vector3.zero, lastUp=Up;
@@ -130,6 +134,11 @@ namespace Regatta
                         int n=(k+1)%profile.Length;
                         Color32 color=finish[k];
                         if(apron && (k==4||k==8))color=yellow;
+                        if(Course.Wide && side>4){
+                            if(k==2||k==10||k==5||k==7)color=yellow;
+                            if(k==3||k==9)color=gold;
+                            if(k==6)color=chalk;
+                        }
                         // Inset mint lenses share a raised shading normal so
                         // the approach remains bright on the shaded bank too.
                         if(k==2||k==10)
@@ -201,7 +210,7 @@ namespace Regatta
                 Band(.87f,1.43f,.328f,yellow);
                 Band(1.55f,1.73f,.324f,yellow);
                 Band(3.43f,3.68f,.38f,gold);
-                Band(3.68f,4.52f,.348f,mint);
+                Band(3.68f,4.52f,.348f,Course.Wide&&side>4?yellow:mint);
                 Band(4.52f,4.64f,.37f,midnight);
                 m.Tube(Stem(1.98f)-forward*.295f,Stem(3.22f)-forward*.295f,.088f,ice);
                 // Double arrows lie above the wave crests. An offset navy

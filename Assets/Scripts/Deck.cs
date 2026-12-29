@@ -197,7 +197,7 @@ namespace Regatta
             float width=Min(W*.303f,500);
             Stamp("mark",x+width*.53f,y-241,width*1.085f,width*.287f);
             Left("B R O A D S I D E",x+6,y-161,30,gold,true);
-            if(g.broadside)Left("Fight for points. Pies are ammo.",x+6,y-109,20,cream);
+            if(g.broadside)Left("Sink rivals. Run the gold ring.",x+6,y-109,20,cream);
             float mid=x+width*.5f;
             Button("Play "+Mode,mid,y-29,width,76,null,36);
             Button("Match setup",mid,y+59,width,72,null,32);
@@ -215,7 +215,7 @@ namespace Regatta
                 RecordBadge(W-198,H-65,choice==4);
             }
         }
-        string Mission=>g.broadside?"Damage scores. Sink +25. Air hit +10.":g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
+        string Mission=>g.broadside?"Sink +25. Air hit +10. Gold passage +55.":g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
         void SettingBack(Texture2D picture){
             if(picture!=null)Backdrop(picture);
             Stamp("veil",W/2,H/2,W,H);
@@ -259,8 +259,8 @@ namespace Regatta
             }
             if(g.broadside){
                 Left("Pies",l,y+184,19,gold);Left("R  /  K  /  Right stick click     Throw a pie. Collect up to three as ammo.",l+120,y+184,19,frost);
-                Left("Launch",l,y+218,19,gold);Left("Ride the blowhole at center for air and 35 boost. Jump to dodge.",l+120,y+218,19,frost);
-                Left("Crates",l,y+252,19,gold);Left("Collect purple crates to add new gadgets. Q cycles your loadout.",l+120,y+252,19,frost);
+                Left("Rings",l,y+218,19,gold);Left("Pass through for +20, repairs and ammo. Gold pays +55 and moves every 15s.",l+120,y+218,19,frost);
+                Left("Rail link",l,y+252,19,gold);Left("Grind 32 m and reach a ring within 5s of leaving the rail for +20 more.",l+120,y+252,19,frost);
             }else{
             Left("Boost",l,y+184,19,acid);Left("Drive through a mint swirl for a burst. Hold boost for manual thrust.",l+97,y+184,19,frost);
             Left("Grind",l,y+218,19,acid);Left("Line up with a raised rail at speed. Steer and jump to launch in that direction.",l+97,y+218,19,frost);
@@ -385,7 +385,8 @@ namespace Regatta
             Left(result,l,y-275,65,frost,true);
             Right(Stage+"    /    "+Mode+"    /    "+Elapsed(g.time),x+530,y-259,19,dim);
             string[] names={"PILOT",g.broadside?"POINTS":g.race?"GATES":"SERVED","HITS",g.broadside?"BEST CHAIN":"STEALS","SUNK"};
-            float[] pos={-410,-128,68,270,465};
+            float[] pos=g.broadside?new float[]{-410,-179,117,278,465}:new float[]{-410,-128,68,270,465};
+            if(g.broadside)Tag("RING PTS",x-37,y-183,16,gold);
             for(int i=0;i<5;i++)Tag(names[i],x+pos[i],y-183,16,aqua);
             foreach(var boat in g.boats){
                 int place=PlaceFor(g.boats,boat,out int n);
@@ -393,6 +394,7 @@ namespace Regatta
                 Plate(l+4,r,5,42,boat.color,0);
                 Label(""+place,l+41,r-1,24,dim);
                 Left(boat.nick,l+97,r,20,frost);
+                if(g.broadside)Tag(""+g.portPoints[boat.id],x-37,r,20,gold);
                 Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+boat.hits,x+pos[2],r,20,frost);Tag(""+(g.broadside?g.volleys[boat.id].best:boat.stolen),x+pos[3],r,20,frost);Tag(""+boat.sunk,x+pos[4],r,20,frost);
             }
             if(g.boats.Length<6){

@@ -13,6 +13,12 @@ namespace Regatta
         static readonly Vector3[] Runs = {
             Vector3.forward, Vector3.back, Vector3.forward, Vector3.left, Vector3.right
         };
+        // Broadside ramps are already in world space. Cache their headings
+        // once rather than rebuilding every angle for every boat at 120 Hz.
+        static class RampLines
+        {
+            public static readonly Vector3[] Forward=System.Array.ConvertAll(SeaLanes.Ramps,r=>Course.Dir(r.yaw));
+        }
 
         Vector3 destination;
         float decide, reverse, stalled, switchDelay, triggerDelay, jumpDelay;
@@ -20,6 +26,10 @@ namespace Regatta
         float burstUntil, nextBurst, nextHunt, chaseUntil;
         float peelUntil, nextPie;
         Vector3 peelPoint;
+        int cut=-1;
+        bool linedUp, linking;
+        float routeUntil, nextRoute;
+        Vector3 run;
         Skiff quarry;
         int previousGate=-1, previousLoad=-1, obstruction=-1;
         bool banking, tightTurn;
@@ -98,6 +108,65 @@ namespace Regatta
             return true;
         }
 
+        // Approach a channel from either mouth. The line through the middle
+        // intersects solid land if targeted directly from the inner basin.
+        bool RunChannel(Skiff b,RaceDirector g)
+        {
+            if(cut<0){
+                if(g.time<nextRoute || g.left<2)return false;
+                nextRoute=g.time+.76f+Sample()*.65f;
+                bool hurt=b.hp<49;
+                bool duel=g.boats.Length==2;
+                float best=duel?(hurt?95:52):(hurt?170:134);
+                if(!hurt && quarry && quarry.dead<=0 && quarry.hp<30 && Course.Dist(quarry.p,b.p)<28)return false;
+                for(int i=0;i<SeaLanes.Cuts.Length;i++){
+                    if(!g.CutReady(b.id,i))continue;
+                    var center=SeaLanes.Cuts[i];
+                    var axis=Vector3.Cross(center.normalized,Vector3.up);
+                    bool featured=g.FeaturedCut==i;
+                    int inbound=0;
+                    foreach(var other in g.boats)
+                        if(other!=b && other.bot!=null && other.bot.cut==i && other.dead<=0)inbound++;
+                    // One defender and one challenger can share a rich port.
+                    // A third skipper usually has a better lane elsewhere.
+                    float crowd=featured?Max(0,inbound-1)*84+inbound*14:inbound*74;
+                    for(int side=-1;side<=1;side+=2){
+                        var dir=axis*side;
+                        var entry=center-dir*32;
+                        var approach=Course.Flat(entry-b.p);
+                        if(approach.magnitude>25*g.left-22)continue;
+                        float cost=Cost(b,entry)+crowd+19*(1-Vector3.Dot(approach.normalized,dir));
+                        if(featured)cost-=duel?18:58;
+                        if(cost>=best)continue;
+                        best=cost;cut=i;run=dir;
+                        routeUntil=g.time+3.2f+approach.magnitude/19;
+                    }
+                }
+                if(cut<0)return false;
+                linedUp=false;
+                linking=!duel && g.left>8 && Sample()<.43f;
+                chaseUntil=0;
+            }
+            var gate=SeaLanes.Cuts[cut];
+            var offset=Course.Flat(b.p)-gate;
+            float along=Vector3.Dot(offset,run);
+            float across=Abs(Vector3.Dot(offset,gate.normalized));
+            bool scored=!g.CutReady(b.id,cut);
+            // Steer clear of the far shoulder before peeling away. Some runs
+            // continue straight onto the outer rail and into the next channel.
+            if(g.time>=routeUntil || (scored && (along>(linking?68:23) || across>15)) || (linedUp && !scored && along>8)){
+                cut=-1;nextRoute=g.time+(scored?6.4f:2.2f)+Sample()*3.2f;
+                return false;
+            }
+            if(!linedUp && ((along<-21 && along>-46 && across<10) || (along<0 && across<5)))
+                linedUp=true;
+            if(linedUp && !scored && across>15)linedUp=false;
+            destination=gate+run*(scored?76:linedUp?5:-32);
+            banking=true;
+            aimError*=.2f;
+            return true;
+        }
+
         // A pass has three beats: pick a lane, cross a rival's bow, then
         // break clear. Give the other skipper a chance to turn and retaliate.
         void PickPass(Skiff b,RaceDirector g)
@@ -112,6 +181,7 @@ namespace Regatta
                 return;
             }
             if(g.time<peelUntil){destination=peelPoint;return;}
+            if(RunChannel(b,g))return;
             if(!quarry || quarry.dead>0 || quarry.guard>0 || g.time>=chaseUntil) {
                 float best=float.PositiveInfinity;
                 int lead=0;
@@ -184,7 +254,7 @@ namespace Regatta
                 if(range>39 || range<.01f)continue;
                 // Long shots stay on the assigned pass. In melee, respond to
                 // whoever actually crossed our bow, including during a break.
-                if(range>9 && rival!=quarry)continue;
+                if(range>9 && rival!=quarry && cut<0 && b.rail==0)continue;
                 float dot=Vector3.Dot(delta,b.f)/range;
                 int choice=-1;
                 bool Ready(int w)=>(b.rack&(1<<w))!=0 && b.ready[w]<=g.time;
@@ -303,7 +373,7 @@ namespace Regatta
             Vector3 obstacle=Vector3.zero;
             vault=false;
             var rocks=Course.rocks;
-            int n=rocks.Length, end=n+Launches.Length;
+            int n=rocks.Length, end=n+(g.broadside?SeaLanes.Ramps.Length:Launches.Length);
             for(int i=0;i<end+Course.traps.Length;i++){
                 Vector3 center;
                 float r;
@@ -314,8 +384,9 @@ namespace Regatta
                 } else if(i<end){
                     int j=i-n;
                     // A ramp is free speed from the low side. Avoid its lip from behind.
-                    if(Vector3.Dot(route,Runs[j])>.49f || b.p.y>1.4f)continue;
-                    center=Launches[j]*Course.scale+Runs[j]*1.5f;
+                    var slope=g.broadside?RampLines.Forward[j]:Runs[j];
+                    if(Vector3.Dot(route,slope)>.49f || b.p.y>1.4f)continue;
+                    center=(g.broadside?SeaLanes.Ramps[j].p:Launches[j]*Course.scale)+slope*1.5f;
                     r=4.9f;
                 } else {
                     int j=i-end;
@@ -399,14 +470,35 @@ namespace Regatta
                 random=(uint)(71+b.id*173);
                 lane=((b.id*5)%7-3)*.43f;
                 triggerDelay=.5f;
-                if(g.broadside){nextPie=.84f+.19f*(b.id%5);nextBurst=3+.21f*(b.id%4);}
+                if(g.broadside){
+                    nextPie=.84f+.19f*(b.id%5);nextBurst=3+.21f*(b.id%4);
+                    nextRoute=g.time+(g.time<1?6.8f+(b.id*3%7)*.88f:1.25f+Sample()*2.4f);
+                }
             }
             var h=new Helm();
             jumpDelay-=dt;
             triggerDelay-=dt;
             switchDelay-=dt;
             if(g.time<.11f+.046f*(b.id%5) || b.dead>0)return h;
-            if(b.rail!=0){stalled=0;decide=0;return h;}
+            if(b.rail!=0){
+                stalled=0;decide=0;
+                if(g.broadside){
+                    h.fire=StrikePass(b,g);
+                    if(cut>=0 && linking && !g.CutReady(b.id,cut)){
+                        // Gate indices run east, north, west, south. After a
+                        // quarter turn the inward axis is the next run line.
+                        var radial=SeaLanes.Cuts[cut].normalized;
+                        int step=Vector3.Dot(run,Vector3.Cross(radial,Vector3.up))>0?1:-1;
+                        int next=(cut+step+SeaLanes.Cuts.Length)%SeaLanes.Cuts.Length;
+                        if(g.CutReady(b.id,next)){
+                            run=-radial;
+                            cut=next;linedUp=true;routeUntil=g.time+8;
+                        }
+                        linking=false;
+                    }
+                }
+                return h;
+            }
             if((decide-=dt)<=0f || previousLoad!=b.cargo || previousGate!=b.passed) Decide(b,g);
             if(reverse>0f) {
                 reverse-=dt;
@@ -441,7 +533,9 @@ namespace Regatta
                 h.gas=-.73f;
             // Meter long runs in bursts. Leave enough distance to turn into
             // the gate or collect the pie, with no fuel threshold stuttering.
-            float rollout=g.broadside ? 12f : g.race ? (tightTurn?32f:23f) : banking?14f:21f;
+            bool crosswise=cut>=0 && !linedUp && Vector3.Dot(path,run)<.65f;
+            if(crosswise && d<24 && b.speed>17f)h.gas=-.6f;
+            float rollout=g.broadside ? (crosswise?40f:12f) : g.race ? (tightTurn?32f:23f) : banking?14f:21f;
             bool clear=obstruction<0 && !vault && turn<.17f && d>rollout && b.wet;
             if(clear && g.time>=nextBurst && b.fuel>37f+3f*(b.id%4) &&
                (g.race || banking || quarry!=null || b.cargo>=2 || d>45f)) {

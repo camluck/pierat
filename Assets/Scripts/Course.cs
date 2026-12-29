@@ -32,6 +32,16 @@ namespace Regatta
                 for(int i=0;i<rocks.Length;i++){
                     var o=rocks[i];rocks[i]=(o.p*scale,o.r*1.24f,o.art);
                 }
+                if(wide){
+                    var outcrops=new List<(Vector3 p,float r,string art)> {
+                        (V(-69,-69),8,"light"),(V(69,-69),7,"palm"),
+                        (V(69,69),9,"port"),(V(-69,69),8.5f,"skull")
+                    };
+                    foreach(var port in SeaLanes.Cuts)foreach(int side in new[]{-1,1})
+                        outcrops.Add((port+side*20*port.normalized,11,"passage"));
+                    rocks=outcrops.ToArray();
+                    traps=new[]{V(-44,7),V(64,-97),V(5,57)};
+                }
                 // Long, contested crossing routes. Leave a clear landing past the middle deck.
                 var supply=new List<Vector3>(pies);
                 foreach(var d in new[]{V(0,-42),V(0,-28.5f),V(0,5),V(-8,-7),V(9,-7),
@@ -64,16 +74,42 @@ namespace Regatta
                         supplies.RemoveAll(v=>Dist(p,v)<10);
                         supplies.Add(p);
                     }
-                    pies=System.Array.FindAll(pies,p=>!supplies.Exists(b=>Dist(b,p)<6));
+                    // Stock both exits and leave tunnel mouths, launch lips and
+                    // solid land clear. The outer circuit is also a supply route.
+                    bool Blocked(Vector3 p){
+                        foreach(var rock in rocks)if(Dist(p,rock.p)<rock.r+3)return true;
+                        foreach(var ramp in SeaLanes.Ramps)if(Dist(p,ramp.p)<10)return true;
+                        foreach(var cut in SeaLanes.Cuts)if(Dist(p,cut)<19)return true;
+                        foreach(var trap in traps)if(Dist(p,trap)<6)return true;
+                        return false;
+                    }
+                    supplies.RemoveAll(Blocked);
+                    var ammo=new List<Vector3>(pies);
+                    foreach(var gate in SeaLanes.Cuts){
+                        Vector3 tangent=SeaLanes.Along(gate);
+                        var stock=gate+37*tangent;
+                        supplies.RemoveAll(v=>Dist(v,stock)<10);
+                        supplies.Add(stock);
+                        ammo.Add(gate-37*tangent);
+                    }
+                    ammo.RemoveAll(p=>Blocked(p)||supplies.Exists(b=>Dist(b,p)<6));
+                    for(int i=ammo.Count-1;i>=0;i--)
+                        for(int j=0;j<i;j++)if(Dist(ammo[i],ammo[j])<5){ammo.RemoveAt(i);break;}
+                    pies=ammo.ToArray();
                 }
                 boxes=supplies.ToArray();
             }
         }
-        static readonly Layout classic=new Layout(ClassicScale,false);
-        static readonly Layout waters=new Layout(WideScale,true);
-        static Layout active=classic;
-        public static void SelectLayout(bool wide)=>active=wide?waters:classic;
-        public static bool Wide=>active==waters;
+        // Coordinate helpers are also used during the construction of
+        // SeaLanes. Defer layout creation until a match selects its map.
+        static class Maps {
+            internal static readonly Layout Classic=new Layout(ClassicScale,false);
+            internal static readonly Layout WideWater=new Layout(WideScale,true);
+            internal static Layout Active=Classic;
+        }
+        static Layout active=>Maps.Active;
+        public static void SelectLayout(bool wide)=>Maps.Active=wide?Maps.WideWater:Maps.Classic;
+        public static bool Wide=>active==Maps.WideWater;
         public static float scale=>Wide?WideScale:ClassicScale;
         public static float radius=>65*scale;
         public static Vector3[] starts=>active.starts;
@@ -83,7 +119,7 @@ namespace Regatta
         public static Vector3[] boxes=>active.boxes;
         public static Vector3[] traps=>active.traps;
         public static (Vector3 p,float r,string art)[] rocks=>active.rocks;
-        public static Vector3 Rail(float t,int s)=>V(scale*s*(-38-18*Sin(PI*t)),scale*s*(60*t-30),.5f+8.4f*Sin(PI*t));
+        public static Vector3 Rail(float t,int s)=>Wide?RailLines.Point(t,s):V(scale*s*(-38-18*Sin(PI*t)),scale*s*(60*t-30),.5f+8.4f*Sin(PI*t));
         public static Vector3 Tangent(float t,int s)=>(Rail(t+.001f,s)-Rail(t-.001f,s)).normalized;
         public static Vector3 GateDir(int g)=>(gates[(g+1)%9]-gates[(g+8)%9]).normalized;
         public class Pickup {public Vector3 p;public Transform tr; public int kind; public float due;}
@@ -161,6 +197,7 @@ namespace Regatta
                 new Vector3(-x,-.8f,3.5f),new Vector3(x,-.8f,3.5f),
                 new Vector3(-x,1.8f,3.5f),new Vector3(x,1.8f,3.5f)};
             int[] indices={0,2,3,0,3,1,2,6,7,2,7,3,4,5,7,4,7,6,0,1,5,0,5,4,0,4,6,0,6,2,1,3,7,1,7,5};
+            if(Wide)for(int i=0;i<vertices.Length;i++)vertices[i]=Vector3.Scale(vertices[i],SeaLanes.RampScale);
             Solid(Block("Launch",pos,yaw),vertices,indices,true,deck);
         }
         public Transform root;
@@ -180,12 +217,17 @@ namespace Regatta
             deck=Surface("Ramp",.012f,.018f);
             Art(bath?"bath":"backdrop",Vector3.zero).transform.localScale=new Vector3(scale,1.45f,scale);
             foreach(var o in rocks){
+                if(o.art=="passage")continue;
                 var a=Art((bath?"bath_":"")+o.art,o.p,Atan2(o.p.x,o.p.z)*Rad2Deg*.55f);
                 a.transform.localScale=Vector3.one*(o.r/6);
                 Reef(o.p,o.r,o.art,bath);
             }
             Breakwater();
-            foreach(var r in new[]{(V(0,-9),0),(V(-32,11),180),(V(33,14),0),(V(14,-44),-90),(V(-12,39),90)}){
+            if(Wide){
+                CutwaterArt.Build(this,bath,bank,solids);
+                foreach(var r in SeaLanes.Ramps)Launch(r.p,r.yaw);
+            }
+            else foreach(var r in new[]{(V(0,-9),0),(V(-32,11),180),(V(33,14),0),(V(14,-44),-90),(V(-12,39),90)}){
                 Art("ramp",r.Item1*scale,r.Item2).transform.localScale=new Vector3(1.43f,1,1);
                 Launch(r.Item1*scale,r.Item2);
             }
@@ -232,6 +274,7 @@ namespace Regatta
             go.GetComponent<MeshFilter>().sharedMesh=mesh;go.GetComponent<MeshRenderer>().sharedMaterial=look.Solid;
             return go.transform;
         }
+        internal void Own(Mesh mesh)=>solids.Add(mesh);
         public void Dispose(){
             foreach(var mf in root.GetComponentsInChildren<MeshFilter>(true))
                 if(mf.sharedMesh&&(mf.sharedMesh.name=="Danger"||mf.sharedMesh.name=="Incoming"))Object.Destroy(mf.sharedMesh);

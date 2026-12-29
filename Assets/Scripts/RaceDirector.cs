@@ -169,7 +169,7 @@ namespace Regatta
             if(testDrive){boats[0].cmd=testInput;testInput.jump=false;}
             for(int j=0;j<jets.Length;j++)if(jets[j].w>0)jets[j].w=Max(0,jets[j].w-dt/.85f);
             foreach(var b in boats)b.Drive(dt);
-            if(broadside){TickUndertow(dt);TickFling(dt);}
+            if(broadside){TickUndertow(dt);TickFling(dt);TickPorts();}
             foreach(var item in course.items){
                 if(item.due>time)continue;
                 if(!item.tr.gameObject.activeSelf)item.tr.gameObject.SetActive(true);
@@ -233,6 +233,7 @@ namespace Regatta
                         if(i<humans)views[i].Follow(b,Target(b),dt);
                     }else fleet[i]=new Vector4(0,0,-1,0);
                 }
+                if(broadside)ports.Paint(this);
                 look.Jets(jets);look.Pilots(fleet);look.Goal(Target(boats[0]),race||broadside?0:range);
                 if(!race&&!broadside){
                     float close=999;

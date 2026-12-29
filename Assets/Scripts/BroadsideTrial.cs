@@ -119,7 +119,11 @@ namespace Regatta
                 if(pilot.hp<100&&player<0)player=g.time;
                 if(g.time<=4.4f)early=hits;
                 if(view&&!opened&&g.time>.88f){opened=true;yield return Frame("Launch");}
-                if(view&&!route&&g.time>2.65f){route=true;yield return Frame("Approach");}
+                if(view&&!route&&g.time>2.65f){
+                    route=true;
+                    Check("straight lane loads ammo and keeps the selected weapon",pilot.cargo==3&&pilot.weapon==0);
+                    yield return Frame("Approach");
+                }
                 if(view&&!pass&&g.time>5.48f){pass=true;yield return Frame("Crossing");}
                 yield return null;
             }
@@ -128,6 +132,96 @@ namespace Regatta
             Check("room to choose a line before combat",early==0&&(first<0||first>4.4f)&&(player<0||player>4.4f));
         }
 
+
+        Skiff Alone(Vector3 p,Vector3 f,int stage=0){
+            StartRound(4,2,1,stage);
+            var a=g.boats[0];
+            Place(g.boats[1],V(-176,7),Vector3.forward);
+            Place(a,Flat(p)+Vector3.up*.05f,Flat(f).normalized);
+            a.rb.linearVelocity=a.f*20;
+            g.testInput=new Helm{gas=1};
+            Time.timeScale=3;
+            return a;
+        }
+        IEnumerator Coast(){
+            // A live full-speed transfer. A swept center line and personal
+            // lockout prevent a parked boat from farming the passage.
+            for(int index=0;index<4;index++){
+                var cut=SeaLanes.Cuts[index];var f=SeaLanes.Along(cut)*(index%2==0?1:-1);
+                var a=Alone(cut-f*37,f,index%2);
+                a.cargo=0;a.hp=61;
+                if(index==0||index==3){
+                    g.time=1;
+                    yield return new WaitForSeconds(.21f);yield return Frame("Passage"+index);
+                    yield return new WaitForSeconds(.6f);yield return Frame("Inside"+index);
+                }
+                while(g.time<(index==0||index==3?3.5f:2.5f))yield return null;
+                Record($"GATE {index} pos={a.p} score={a.score} hp={a.hp} pies={a.cargo}");
+                Check("clear tunnel, points, ammo and repair "+index,a.score==(index==0?55:20)&&a.cargo>0&&a.hp==83&&!g.CutReady(0,index)&&Vector3.Dot(a.p-cut,f)>8);
+                if(index==0){
+                    Place(a,cut+f*7,-f);
+                    a.rb.linearVelocity=-f*17;
+                    yield return new WaitForSeconds(.9f);
+                    Check("no second payout while recharging",a.score==55);
+                    g.time=15.1f;
+                    Check("gold moves north",g.FeaturedCut==1);
+                    g.time=17;
+                    Check("arch reopens",g.CutReady(0,0));
+                }
+            }
+            foreach(int id in RailLines.Ids)foreach(int sign in new[]{1,-1}){
+                float t=sign>0?0:1;
+                var axis=Flat(Tangent(t,id)).normalized*sign;
+                var boat=Alone(Flat(Rail(t,id))-axis*15,axis);
+                float peak=0;bool seen=false;bool captured=false;
+                while(g.time<(id<=4?7.9f:4.2f)){
+                    if(boat.rail==id)seen=true;
+                    peak=Mathf.Max(boat.p.y,peak);
+                    if(!captured&&id==1&&sign==1&&boat.rail==id&&boat.p.y>10.4f){
+                        captured=true;yield return Frame("HighLine");
+                    }
+                    if(id<=4&&g.links[0]>0)break;
+                    if(id>4&&seen&&boat.rail==0)break;
+                    yield return null;
+                }
+                bool clear=seen&&peak>8&&boat.grindMetres>(id<=4?104:70)&&(id>4||g.links[0]==1);
+                Record($"RAIL {id} dir={sign} saw={seen} peak={peak:0.00} run={boat.grindMetres:0.0} links={g.links[0]} pos={boat.p}");
+                Check("traversal "+id+" direction "+sign,clear);
+            }
+            // Follow a complete link with no steering. Catch the next rail
+            // after the ring, then use an actual jump input to break off.
+            var loop=Alone(V(41,132),Vector3.right);
+            while(g.time<10&&loop.rail!=2)yield return null;
+            bool transfer=loop.rail==2 && g.links[0]==1 && loop.score==75;
+            Record($"TRANSFER rail={loop.rail} pos={loop.p} links={g.links[0]} score={loop.score}");
+            Check("through the gold arch and on to the next rail",transfer);
+            if(transfer){
+                yield return new WaitForSeconds(.85f);
+                g.testInput=new Helm{gas=1,turn=-1,jump=true};
+                yield return new WaitForSeconds(.25f);
+                Check("jump input breaks a rail chain",loop.rail==0&&!loop.wet);
+            }
+            int launched=0;float lowestAngle=1;
+            for(int n=0;n<SeaLanes.Ramps.Length;n++){
+                var r=SeaLanes.Ramps[n];var f=Dir(r.yaw);
+                var a=Alone(r.p-f*16,f);
+                float peak=0;
+                while(g.time<1.88f){
+                    peak=Mathf.Max(a.p.y,peak);
+                    if(n==0&&g.time>=.22f&&g.time<.27f)yield return Frame("Kicker");
+                    if(n==0&&g.time>=1.29f&&g.time<1.34f)yield return Frame("Takeoff");
+                    if(g.time>1&&g.time<1.6f)
+                        lowestAngle=Mathf.Min(lowestAngle,Flat(g.views[0].cam.transform.forward).magnitude);
+                    yield return null;
+                }
+                if(g.takeoffs[0]>0&&peak>4)launched++;
+                else Record($"RAMP {n} pos={r.p} boat={a.p} top={peak:0.00} takeoffs={g.takeoffs[0]}");
+            }
+            Record($"LAUNCH {launched}/{SeaLanes.Ramps.Length} forward={lowestAngle:0.00}");
+            Check("camera retains the horizon on takeoff",lowestAngle>.64f);
+            Check("all ramps give clean air",launched==SeaLanes.Ramps.Length);
+            g.Home();yield return null;
+        }
         IEnumerator Run(){
             output=OutputDirectory();
             report=Path.Combine(output,"BroadsideTrial.txt");
@@ -212,6 +306,7 @@ namespace Regatta
             Check("shared first place, distinct rows, next place fourth",shared&&Deck.PlaceFor(g.boats,g.boats[1],out row)==4&&row==3);
             Check("clock ignores fractional tick after horn",Deck.Elapsed(120.004f)=="2:00"&&Deck.Elapsed(90.007f)=="1:30");
             g.Home();yield return null;
+            yield return Coast();
             Check("no exceptions",exceptions==0);
             Record($"RESULT {checks-failures}/{checks} passed, {failures} failed");
             Application.logMessageReceived-=OnLog;

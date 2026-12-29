@@ -8,15 +8,34 @@ Press **Enter** and hold **W**. Use **F** for the Haymaker, **Q** to swap to the
 
 ## Pick your opening
 
-![The opening run with the purple weapon crate on the left, the boost swirl on the right and a rival 223 meters ahead](Gallery/Broadside-Approach.png)
+![The opening run with the purple weapon crate on the left, the boost swirl on the right and a rival ahead](Gallery/Broadside-Approach.png)
 
 Broadside now gives you **416 meters** of water across the arena. The closest possible neighbor starts 54 meters away. Your first rival starts 316 meters straight ahead. The distance marker tracks the approach until you reach pie range.
 
-- **Straight ahead** — Hold **W** to pick up your third pie. Watch the distance and lead the first pass.
+- **Straight ahead** — Hold **W** to pick up your third pie. Ride the striped ramp and throw it from the air.
 - **Left** — Cut toward the purple crate for a new weapon before the first exchange.
 - **Right** — Ride the swirl to beat a rival to the crossing or swing wide around the island.
 
 Bots start in separate lanes and make wider turns after a close pass. If you sink, the game looks for clear water away from other boats, reefs and traps. Boat speed and weapon range stay the same. The other modes keep the original 279.5-meter arena.
+
+## Take the outside line
+
+| Island passage | Coast rail | Springboard |
+| --- | --- | --- |
+| ![The active gold ring inside the lighthouse island](Gallery/Broadside-Passage0.png) | ![Riding the curved outer rail](Gallery/Broadside-HighLine.png) | ![The airborne view over a striped ramp](Gallery/Broadside-Takeoff.png) |
+| Cut under the island for points, repairs and a speed boost. | Stay on to reach the next arch or steer and press **Space** to jump off. | Hit the arrows at speed. Throw a pie in the air for a shot at the aerial bonus. |
+
+**Try a lap.** Turn toward the mint rail on your right from the starting grid. Line up with its arrows at speed to lock on. Hold the throttle as the curve drops you into the lighthouse channel. The rail on the far side lines up with your exit. The four gold rails farther inland give a chasing boat a shorter route to intercept you.
+
+The compass under the radar points toward the **gold ring**. It moves every 15 seconds from the lighthouse in the east to the compass in the north, then the windmill in the west and the anchor in the south. Each passage recharges separately for each boat after 14 seconds.
+
+| Move | Reward |
+| --- | --- |
+| Pass through any ready ring in either direction | 20 points, 22 hull, 35 boost and one pie, up to capacity |
+| Catch the gold ring | 55 points plus the same supplies |
+| Grind at least 32 m, then reach a ready ring within 5 seconds of leaving the rail | 20 extra points, up to 75 through gold |
+
+Ring points count toward your total and appear separately on the results screen. A sink clears your pending rail bonus. Both Broadside stages use the new layout.
 
 | Wind up | Follow through | Ride the eruption |
 | --- | --- | --- |
@@ -53,7 +72,7 @@ Arrows or WASD navigate the menus. Enter selects and Esc goes back or pauses. P 
 
 Based on [Playtest 07](https://github.com/camluck/pierat/tree/archive/pie-rat-07). Open `Assets/Harbor.unity` in Unity 6000.6.7f1 with the Built-in Render Pipeline. Keyboard or gamepad required. Multiplayer is local split-screen with bots. **T** changes tracks. The original three-track shuffle and adaptive score are available from Audio mix.
 
-- **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
+- **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. The course trials cover 18 ramp launches, eight rails in both directions, the rail-to-ring transfer, four island tunnels, the original mode boundaries and the opening for two to eight boats. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
 - **Pie Rat → Build Web** requires Web Build Support. Serve the checked-in player with `python3 -m http.server 8000 --directory docs` and visit [localhost](http://localhost:8000/).
 - To deploy, copy the new `Builds/Web` output into this branch's `docs` and only the [corresponding player directory](https://github.com/camluck/pierat-play/tree/main/broadside). Keep the 07 root build and other game directories intact.
 
@@ -65,7 +84,7 @@ Five playable Unity experiments. For a quick comparison, run the opening lane in
 | --- | --- | --- |
 | **[Pie-Rat 07](https://camluck.github.io/pierat-play/?v=07)** | The original delivery brawl and racing | [archive/pie-rat-07](https://github.com/camluck/pierat/tree/archive/pie-rat-07) |
 | **[Hot Pie](https://camluck.github.io/pierat-play/hot-pie/)** | Risk your cargo for double points | [combat/hot-pie](https://github.com/camluck/pierat/tree/combat/hot-pie) |
-| **[Broadside](https://camluck.github.io/pierat-play/broadside/)** | Score with every hit | [combat/broadside](https://github.com/camluck/pierat/tree/combat/broadside) |
+| **[Broadside](https://camluck.github.io/pierat-play/broadside/)** | Link grinds and island runs between fights | [combat/broadside](https://github.com/camluck/pierat/tree/combat/broadside) |
 | **[VECTOR](https://camluck.github.io/vector-play/?v=01)** | Tune the look of your craft and contest deliveries | [sport/vector](https://github.com/camluck/pierat/tree/sport/vector) |
 | **[VELOCITY](https://camluck.github.io/velocity-play/?v=01)** | Fight for one ball in a two-team water sport | [sport/velocity](https://github.com/camluck/pierat/tree/sport/velocity) |
 

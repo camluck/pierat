@@ -226,8 +226,9 @@ namespace Regatta
             // Follow the gold rail itself during the spring's settling frames.
             // A pitched or banked keel can be well clear of the contact patch.
             Vector3 p=b.model.position;
-            int side=p.x<0 ? 1 : -1;
-            float u=Mathf.Clamp01((side*p.z/Course.scale+30)/60f);
+            int side=b.skiff.rail;
+            if(side==0)return;
+            float u=Mathf.Clamp01(RailLines.Parameter(p,side));
             Vector3 forward=Course.Tangent(u,side);
             if (Vector3.Dot(forward,b.model.forward)<0) forward=-forward;
             Vector3 across=Vector3.Cross(Vector3.up,forward).normalized;

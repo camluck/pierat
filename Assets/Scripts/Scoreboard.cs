@@ -17,13 +17,14 @@ namespace Regatta {
             float unit=size*.396f/radius;
             if(danger)Plate(x,y,size+1,size+1,C(255,66,34,152),size*.5f);
             Stamp("radar",x,y,size,size);
+            if(g.broadside)RailChart(x,y,unit);
             foreach(var o in Course.rocks){
                 float r=Max(4,o.r*unit*2.17f);
                 Plate(x+o.p.x*unit,y-o.p.z*unit,r,r,C(117,160,178,173),r*.48f);
             }
             if(!g.race){
                 foreach(var it in g.course.items){
-                    if(it.due>g.time)continue;
+                    if(it.due>g.time || (g.broadside&&it.kind<0))continue;
                     if(it.kind<0)Plate(x+it.p.x*unit,y-it.p.z*unit,3,3,C(255,237,152,204),1.5f);
                     else Plate(x+it.p.x*unit,y-it.p.z*unit,4,4,C(225,150,255),1,45);
                 }
@@ -31,6 +32,7 @@ namespace Regatta {
                 else if(g.move<6)Plate(x+g.next.x*unit,y-g.next.z*unit,11,11,ice,6);
             }else foreach(var v in Course.gates)Plate(x+v.x*unit,y-v.z*unit,6,6,ice,1,45);
             foreach(var jet in g.jets)Mark("current",x+jet.x*unit,y-jet.y*unit,jet.w>0?14:9,aqua);
+            if(g.broadside)PortChart(pilot,x,y,unit);
             var p=g.Target(pilot);float d=15+2*Sin(g.time*6);
             Plate(x+p.x*unit,y-p.z*unit,d,d,gold,d*.5f);Plate(x+p.x*unit,y-p.z*unit,8,8,navy,4);
             foreach(var o in g.boats){
@@ -125,7 +127,7 @@ namespace Regatta {
                 Hint(i==0?"SPACE":",","Jump",107,75);
                 Hint(i==0?"V":"J","Target",236,31);
             }else if(g.practice||g.time<11){
-                string help=g.broadside?"Ride the center ring for +35 boost":g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
+                string help=g.broadside?"Ride a rail into a ring for +20 extra":g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
                 Plate(mid,y,g.practice?488:328,35,shadow,5);Tag(help,mid,y,16,frost);
             }
         }
@@ -169,8 +171,8 @@ namespace Regatta {
                 if(g.page==Page.Grid){
                     float y=split?h*.329f:h*.285f;
                     Pop(g.practice?"FREE PLAY":""+Max(1,CeilToInt(g.countdown)),center,y,g.practice?51:92,Color.white);
-                    string objective=g.broadside?"Deal damage   /   Sink +25   /   Air +10":g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
-                    Cut(center,ny,385,47,smoke);Tag(objective,center,ny,19,frost);
+                    string objective=g.broadside?"Sink +25    /    Air +10    /    Gold ring +55":g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
+                    Cut(center,ny,g.broadside?460:385,47,smoke);Tag(objective,center,ny,19,frost);
                 }else if(b.dead>0)Pop("BACK IN "+CeilToInt(b.dead),center,h*.318f,52,alarm);
                 else if(g.time<.65f)Pop("GO",center,h*.31f,78,acid);
                 else if(warn){
@@ -191,7 +193,7 @@ namespace Regatta {
                     Cut(center,ny,Clamp(b.notice.Length*11+57,191,383),42,smoke);
                     Tag(b.notice,center,ny,19,b.shock>.1f?alarm:acid);
                 }
-                if(g.broadside&&g.page==Page.Run)Fight(b,cam,w,h);
+                if(g.broadside&&g.page==Page.Run){Fight(b,cam,w,h);PortGuide(b,cam,w,h);}
                 Hints(i,b,center,h);
                 if(b.shock>0){
                     Plate(center,4,w,9,new Color(1,.12f,.1f,b.shock),0);Plate(center,h-4,w,9,new Color(1,.12f,.1f,b.shock),0);

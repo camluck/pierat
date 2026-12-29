@@ -56,9 +56,19 @@ namespace Regatta
                 var to=Course.Flat(target-p);
                 want=to.sqrMagnitude>8?Heading(to):yaw;
             }
+            bool rail=Course.Wide&&b.rail!=0;
+            if(rail&&!rear&&!b.lockCam){
+                var u=RailLines.Parameter(p,b.rail);
+                var railDirection=Sign(Vector3.Dot(b.rb.linearVelocity,Course.Tangent(u,b.rail)));
+                var tangent=Course.Tangent(Clamp01(u+.065f*railDirection),b.rail);
+                want=Heading(tangent*railDirection);
+            }
             if(b.dead>0&&!snap)want=yaw;
-            yaw=cut?want:LerpAngle(yaw,want,(b.lockCam&&!rear?9f:2.5f)*dt);
-            level=snap?p.y:Lerp(level,p.y,2*dt);
+            yaw=cut?want:LerpAngle(yaw,want,(b.lockCam&&!rear?9f:rail?8f:2.5f)*dt);
+            // Keep the bow and horizon in view through a fast crest.
+            // The original water-level filter still smooths chop at the surface.
+            float climb=Course.Wide?SmoothStep(0,1,Clamp01((p.y-.4f)/1.8f)):0;
+            level=snap?p.y:Lerp(level,p.y,Lerp(2,11,climb)*dt);
             Vector3 anchor=new Vector3(p.x,level,p.z);
             Vector3 focus=anchor+Vector3.up*gaze;
             Vector3 dest=anchor+Vector3.up*altitude-Course.Dir(yaw)*(rear?-orbit:orbit);
@@ -80,8 +90,9 @@ namespace Regatta
             int count=Physics.SphereCastNonAlloc(origin,lensRadius,arm/len,hits,len,terrain,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++){
                 var h=hits[i];
-                if(h.normal.y>.62f&&h.point.y<2.15f)continue;
+                if(h.normal.y>.62f&&h.point.y<(Course.Wide?3.05f:2.15f))continue;
                 if(h.distance<.001f)continue;
+                if(Course.Wide&&h.collider.gameObject.name=="Launch"&&p.y>2.2f)continue;
                 safe=Min(safe,Max(.22f,(h.distance-.15f)*distance/len));
             }
             foreach(var o in Course.rocks){

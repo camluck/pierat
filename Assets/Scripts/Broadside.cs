@@ -15,7 +15,7 @@ namespace Regatta
             new Vector4(-39,-105,4.4f,0),new Vector4(-39,105,4.4f,0),
             new Vector4(99,-98,4.4f,0),new Vector4(99,98,4.4f,0),
             new Vector4(-99,-98,4.4f,0),new Vector4(-99,98,4.4f,0),
-            new Vector4(106,0,4.4f,0),new Vector4(-106,0,4.4f,0),
+            new Vector4(132,-45,4.4f,0),new Vector4(-132,45,4.4f,0),
             new Vector4(12,-25,4.4f,0),new Vector4(-12,25,4.4f,0)
         };
         internal static Vector3 LaunchPoint(int id){
@@ -81,6 +81,7 @@ namespace Regatta
                 b.Equip(b.bot==null?0:tool);
             }
             BuildUndertow();
+            OpenPorts();
         }
         Vector3 Rival(Skiff b){
             // Keep the camera on the same rival through a pass. A new hit

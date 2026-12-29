@@ -18,7 +18,7 @@ namespace Regatta
         static readonly int Rocks = Shader.PropertyToID("_Shoals");
         static readonly int Bath = Shader.PropertyToID("_Bath");
         static readonly int Basin = Shader.PropertyToID("_Basin");
-        readonly Vector4[] shoals = new Vector4[9];
+        readonly Vector4[] shoals = new Vector4[12];
         readonly Vector4[] fleet = new Vector4[8];
         Material water, sky;
         Light key;
