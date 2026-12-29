@@ -1,6 +1,6 @@
 'use strict';
 /*
- * node Broadside/Tests/Party/spec.mjs
+ * node Tests/Party/spec.mjs
  *
  * Execute the actual WebGL transport in one isolated realm per player. No
  * Unity, networking, browser, or dependencies. PeerJS here is an in-memory,
@@ -100,9 +100,8 @@ async function until(ok, description, limit=2000) {
   }
 }
 
-function client(href='https://camluck.github.io/pierat-play/broadside/?v=test&mute=1') {
-  const user = {s:{}};
-  const data = new Map();
+function client(href='https://camluck.github.io/pierat-play/broadside/?v=test&mute=1', data=new Map()) {
+  const user = {s:{},data,history:[]};
   const env = {
     Peer, crypto, URL, URLSearchParams, console, performance, location:new URL(href),
     atob, btoa, setTimeout, clearTimeout, setInterval, clearInterval,
@@ -117,7 +116,7 @@ function client(href='https://camluck.github.io/pierat-play/broadside/?v=test&mu
       addEventListener(){}, removeEventListener(){}
     },
     addEventListener(){}, removeEventListener(){},
-    partyRender(state){ user.s = structuredClone(state); }
+    partyRender(state){ user.s = structuredClone(state); user.history.push(user.s); }
   };
   env.window = env;
   script.runInNewContext(env);
@@ -134,8 +133,8 @@ function client(href='https://camluck.github.io/pierat-play/broadside/?v=test&mu
   return user;
 }
 
-async function host() {
-  const h = client();
+async function host(data) {
+  const h = client(undefined,data);
   h.show();
   assert.equal(h.s.view, 'home');
   h.action('create', 'Cam');
@@ -147,8 +146,8 @@ async function host() {
   assert.equal(h.s.players[0].name, 'Cam');
   return h;
 }
-async function join(h, name, useLink=false) {
-  const guest = client(useLink?h.s.link:undefined);
+async function join(h, name, useLink=false, data) {
+  const guest = client(useLink?h.s.link:undefined,data);
   const count = h.s.players.length + 1;
   guest.show(useLink ? 0 : 1);
   if (useLink) assert.equal(guest.s.code, h.s.code);
@@ -215,10 +214,14 @@ async function eightPlayerRound(){
   for (const g of crew.slice(1)) g.action('ready',true);
   await until(()=>h.s.canStart, 'full house ready');
   h.action('start');
+  await until(()=>crew.every(u=>u.s.view==='closed'),'full fleet launched');
   for (const [i,u] of crew.entries()) {
     const s=JSON.parse(await u.read('S'));
     assert.equal(s.viewer,i);
     assert.equal(s.names.length,8);
+    assert.deepEqual(s.rats,[0,1,2,3,4,5,6,7]);
+    assert.deepEqual(s.paints,s.rats);
+    assert.deepEqual(s.kits,Array(8).fill(0));
     assert.equal(s.bots,0);
     if(i)u.send('I'+helm(i));
   }
@@ -251,15 +254,21 @@ async function rounds(){
   h.action('map',3);
   h.action('rule',1);
   h.action('bots',2);
+  h.action('style',{rat:4,paint:2,kit:1});
+  g.action('style',{rat:0,paint:7,kit:2});
   await until(()=>g.s.map===3&&g.s.rule===1&&g.s.bots===2,'arena/rules');
   g.action('ready',true);
   extra.action('ready',true);
   await until(()=>h.s.canStart,'all ready');
   h.action('start');
   const crew=[h,g,extra];
+  await until(()=>crew.every(u=>u.s.view==='closed'),'round launched');
   for (const [viewer,user] of crew.entries()) {
     const packet=JSON.parse(await user.read('S'));
-    assert.deepEqual(packet,{map:3,rule:1,bots:2,viewer,names:['Cam','Leah','Maya']});
+    assert.deepEqual(packet,{map:3,rule:1,bots:2,viewer,names:['Cam','Leah','Maya'],
+      rats:[4,0,2],paints:[2,7,2],kits:[1,2,0]});
+    user.action('style',{rat:7,paint:7,kit:2});
+    assert.equal(user.poll(),'');
     assert.equal(user.s.view,'closed');
   }
   await rejection(h,/underway/i);
@@ -282,7 +291,8 @@ async function rounds(){
   assert.equal(await g.read('W'),base64(255));
   assert.equal(await h.read('H',6500),'');
   assert.equal(await g.read('H'),'');
-  for(const u of [h,g]){
+  for(const [viewer,u] of [h,g].entries()){
+    assert.deepEqual(JSON.parse(await u.read('P')),{viewer,rats:[4,0],paints:[2,7],kits:[1,2]});
     assert.equal(u.s.view,'room');
     assert.equal(u.s.rounds,1);
     assert.equal(u.s.canStart,false);
@@ -296,7 +306,8 @@ async function rounds(){
   await until(()=>h.s.canStart,'rematch ready');
   h.action('start');
   for (const [viewer,user] of [h,g].entries())
-    assert.deepEqual(JSON.parse(await user.read('S')),{map:2,rule:2,bots:2,viewer,names:['Cam','Leah']});
+    assert.deepEqual(JSON.parse(await user.read('S')),{map:2,rule:2,bots:2,viewer,names:['Cam','Leah'],
+      rats:[4,0],paints:[2,7],kits:[1,2]});
   h.send('L');
   assert.equal(await g.read('H'),'');
   assert.equal(g.s.view,'home');
@@ -319,7 +330,100 @@ async function missingRoom(){
   console.log('PASS  Missing room and canceled invitation');
 }
 
+const looks=p=>[p.rat,p.paint,p.kit];
+const peerFor=u=>[...peers.values()].find(p=>p.id.endsWith(u.s.self));
+async function dock(){
+  const h=await host();
+  assert.deepEqual(JSON.parse(await h.read('P')),{viewer:0,rats:[0],paints:[0],kits:[0]});
+  assert.equal(h.poll(),'');
+  const g=await join(h,'Leah',true);
+  const start={rats:[0,1],paints:[0,1],kits:[0,0]};
+  for (const [viewer,u] of [h,g].entries())assert.deepEqual(JSON.parse(await u.read('P')),{viewer,...start});
+  g.action('ready',true);
+  await until(()=>h.s.canStart&&g.s.canStart,'ready for style');
+  g.action('style',{rat:1,paint:1,kit:0});
+  assert.equal(g.s.players[1].ready,true,'picking same style keeps ready state');
+  assert.equal(g.poll(),'','ready changes do not rebuild preview');
+  h.action('style',{rat:6,paint:7,kit:2});
+  assert.ok(h.s.canStart);
+  g.action('style',{rat:3,paint:2,kit:0});
+  assert.equal(g.s.players[1].ready,false);
+  const before=g.history.length;
+  g.action('style',{rat:4,paint:3,kit:1});
+  g.action('style',{rat:5,paint:4,kit:2});
+  assert.deepEqual(looks(g.s.players[1]),[5,4,2],'immediate selection');
+  assert.deepEqual(JSON.parse(g.poll().slice(1)),{viewer:1,rats:[0,5],paints:[0,4],kits:[0,2]});
+  assert.equal(g.poll(),'','multiple rapid clicks coalesce');
+  await until(()=>g.s.players[1].revision===3,'latest look acknowledged');
+  for(const frame of g.history.slice(before+1))assert.deepEqual(looks(frame.players[1]),[5,4,2]);
+  const changed={rats:[6,5],paints:[7,4],kits:[2,2]};
+  for(const [viewer,u] of [h,g].entries()){
+    assert.equal(u.s.canStart,false);
+    assert.deepEqual(JSON.parse(await u.read('P')),{viewer,...changed});
+    assert.equal(u.poll(),'');
+  }
+  const duplicate=await join(h,'Maya',true,g.data);
+  const late={rats:[6,5,5],paints:[7,4,4],kits:[2,2,2]};
+  assert.deepEqual(JSON.parse(await duplicate.read('P')),{viewer:2,...late});
+  assert.deepEqual(duplicate.s.players.map(looks),[[6,7,2],[5,4,2],[5,4,2]]);
+  assert.ok(!duplicate.s.link.includes('broadside-style'));
+  h.action('kick',g.s.self);
+  await until(()=>g.s.view==='home'&&duplicate.s.players.length===2,'reindexed after kick');
+  assert.equal(await g.read('H'),'');
+  assert.equal(g.poll(),'','preview cannot leak through a kick');
+  assert.deepEqual(JSON.parse(await duplicate.read('P')),{viewer:1,...changed});
+  duplicate.action('ready',true);
+  await until(()=>h.s.canStart,'reindexed kick-off');
+  h.action('start');
+  for (const [viewer,u] of [h,duplicate].entries()){
+    assert.deepEqual(JSON.parse(await u.read('S')),{viewer,...changed,map:0,rule:0,bots:2,names:['Cam','Maya']});
+    assert.equal(u.poll(),'','pending dock cleared on launch');
+  }
+  h.send('L');
+  await duplicate.read('H');
+  assert.equal(peers.size,0);
+  const next=await host(h.data);
+  assert.deepEqual(looks(next.s.players[0]),[6,7,2]);
+  next.action('leave');
+  assert.equal(await next.read('X'),'');
+  assert.equal(next.poll(),'','preview cleared on exit');
+  console.log('PASS  Live lineup, instant rapid changes, ready invalidation, duplicate selections, persistence, late join and seat reindex');
+}
+
+async function badStyle(){
+  const h=await host(new Map([['broadside-style','not JSON']]));
+  const guest=await join(h,'Piper',true,new Map([['broadside-style','{"rat":30,"paint":1,"kit":0}']]));
+  const invalid=[null,[],{},'5',{rat:1,paint:1},{rat:7,paint:-1,kit:2},{rat:8,paint:0,kit:0},
+    {rat:0,paint:8,kit:2},{rat:'5',paint:1,kit:1},{rat:1.7,paint:1,kit:0},{rat:1,paint:2,kit:3}];
+  const wire=[...peerFor(guest).links][0];
+  for(const value of invalid){
+    h.action('style',value);
+    guest.action('style',value);
+    wire.send('C'+JSON.stringify({...value,revision:1}));
+  }
+  // A guest cannot target the host's boat or change any other property.
+  wire.send('C'+JSON.stringify({rat:5,paint:2,kit:1,revision:4,slot:0,id:h.s.self,host:true,score:10000,ready:true}));
+  wire.send('C'+JSON.stringify({rat:3,paint:7,kit:2,revision:3}));
+  guest.action('ready',true);
+  await until(()=>guest.s.canStart,'roster acknowledged');
+  for(const u of [h,guest]){
+    assert.deepEqual(u.s.players.map(looks),[[0,0,0],[5,2,1]]);
+    assert.equal(u.s.players[1].score,0);
+    assert.equal(u.s.players[1].host,false);
+    assert.equal(u.s.players[1].id,guest.s.self);
+  }
+  const roster=h.s.players;
+  roster[1].rat=8;
+  wire.other.send('R'+JSON.stringify({map:0,rule:0,bots:0,rounds:0,players:roster}));
+  await until(()=>guest.s.view==='home'&&h.s.players.length===1,'invalid host style rejected');
+  h.action('leave');
+  assert.equal(peers.size,0);
+  console.log('PASS  Bad saved data, out-of-range styles, malformed host snapshot, stale edits and forged seat ignored');
+}
+
 async function main(){
+  await dock();
+  await badStyle();
   await missingRoom();
   await fullHouse();
   await eightPlayerRound();

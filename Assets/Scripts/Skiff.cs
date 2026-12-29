@@ -151,7 +151,8 @@ namespace Regatta
 
         public void Init(RaceDirector game,int index){
             g=game;t=g.tune;id=index;
-            nick=(g.humans==2&&id<2?"P"+(id+1):RaceDirector.crew[id]);color=RaceDirector.livery[id];
+            var outfit=g.Outfit(id);
+            nick=(g.humans==2&&id<2?"P"+(id+1):RaceDirector.crew[id]);color=RaceDirector.livery[outfit.paint];
             name=nick+" • hydroplane";gameObject.layer=hull;
             var shell=gameObject.AddComponent<CapsuleCollider>();
             shell.direction=2;shell.height=4.15f;shell.radius=1.13f;shell.center=new Vector3(0,.84f,.04f);shell.sharedMaterial=g.course.rubber;
@@ -160,8 +161,11 @@ namespace Regatta
             rb.interpolation=RigidbodyInterpolation.Interpolate;rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             rb.centerOfMass=new Vector3(0,.425f,-.05f);rb.inertiaTensor=new Vector3(312,305,240)*(t.mass/210);
             rb.inertiaTensorRotation=Quaternion.identity;
-            rig=RegattaArt.Make("boat"+id,transform,g.look.Solid);
-            Shipwright.Dress(rig,g.look.Solid,id);
+            if(g.online&&id<g.PilotCount)rig=Shipwright.Outfit(transform,g.look.Solid,outfit.rat,outfit.paint,outfit.kit);
+            else{
+                rig=RegattaArt.Make("boat"+id,transform,g.look.Solid);
+                Shipwright.Dress(rig,g.look.Solid,id);
+            }
             for(int i=0;i<6;i++){
                 tools[i]=RegattaArt.Make("weapon"+i,transform,g.look.Solid);tools[i].SetActive(false);
                 tray[i]=RegattaArt.Make("cargo"+(i+1),transform,g.look.Solid);tray[i].SetActive(false);

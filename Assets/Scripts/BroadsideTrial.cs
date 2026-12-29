@@ -437,6 +437,7 @@ namespace Regatta
             yield return DriveBy();
             yield return PartyRulesTrial();
             yield return FleetTrial();
+            yield return DockTrial();
             yield return Coast();
             Check("no exceptions",exceptions==0);
             Record($"RESULT {checks-failures}/{checks} passed, {failures} failed");

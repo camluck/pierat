@@ -21,7 +21,7 @@ namespace Regatta
         sealed class Piece
         {
             public string name;
-            public Mesh mesh;
+            public Mesh mesh,helm;
             public Vector3 pivot;
         }
         // File contains independent compressed blocks. Only models used by
@@ -70,15 +70,43 @@ namespace Regatta
             var triangles=new int[m];
             if(wide) Buffer.BlockCopy(indices,0,triangles,0,indices.Length);
             else for(int i=0; i<m; i++) triangles[i]=U16(indices,2*i);
-            var mesh=new Mesh {name=key+"/"+piece.name,
-                indexFormat=wide ? IndexFormat.UInt32 : IndexFormat.UInt16};
-            mesh.vertices=positions;
-            mesh.normals=normals;
-            mesh.colors32=colors;
-            mesh.SetTriangles(triangles,0,true);
-            mesh.UploadMeshData(true);
-            piece.mesh=mesh;
+            // In PRM2, the sailor's torso, paws and steering column share a
+            // static batch with the hull. Split once at import so picking a
+            // different paint never replaces the driver's arms. None of the
+            // deck triangles fit wholly inside the helm's bounds.
+            if(piece.name=="Hull" && key.StartsWith("boat",StringComparison.Ordinal)){
+                bool Helm(int i){
+                    var p=positions[i];
+                    return p.y>.57f && Mathf.Abs(p.x)<.65f && Mathf.Abs(p.z)<1.1f;
+                }
+                var deck=new List<int>(m);
+                var body=new List<int>();
+                for(int i=0;i<m;i+=3){
+                    int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+                    var dst=Helm(a)&&Helm(b)&&Helm(c)?body:deck;
+                    dst.Add(a);dst.Add(b);dst.Add(c);
+                }
+                if(body.Count==0||deck.Count==0)throw new InvalidDataException("Invalid cockpit in "+key);
+                piece.mesh=Upload(piece.name,deck.ToArray());
+                piece.helm=Upload("Helm",body.ToArray());
+            }else piece.mesh=Upload(piece.name,triangles);
             return piece;
+
+            Mesh Upload(string name,int[] tris){
+                // Each part gets only the range of vertices its indices use.
+                int lo=n,hi=0;
+                foreach(int i in tris){lo=Math.Min(lo,i);hi=Math.Max(hi,i);}
+                int count=hi-lo+1;
+                if(lo!=0)for(int i=0;i<tris.Length;i++)tris[i]-=lo;
+                var mesh=new Mesh {name=key+"/"+name,
+                    indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+                mesh.SetVertices(positions,lo,count);
+                mesh.SetNormals(normals,lo,count);
+                mesh.SetColors(colors,lo,count);
+                mesh.SetTriangles(tris,0,true);
+                mesh.UploadMeshData(true);
+                return mesh;
+            }
         }
         static Piece[] GetPieces(string key)
         {
@@ -90,9 +118,27 @@ namespace Regatta
             using(var inflater=new DeflateStream(stream, CompressionMode.Decompress))
             using(var r=new BinaryReader(inflater)) {
                 var result=new Piece[r.ReadInt32()];
-                for(int i=0; i<result.Length; i++) result[i]=ReadPiece(r,key);
+                Piece helm=null;
+                for(int i=0; i<result.Length; i++){
+                    var p=result[i]=ReadPiece(r,key);
+                    if(p.helm)helm=new Piece {name="Helm",mesh=p.helm,pivot=p.pivot};
+                }
+                if(helm!=null){
+                    Array.Resize(ref result,result.Length+1);
+                    result[result.Length-1]=helm;
+                }
                 return model.pieces=result;
             }
+        }
+
+        internal static GameObject MakeBoat(Transform parent,Material material,int rat,int paint)
+        {
+            var rig=Make("boat"+rat,parent,material);
+            if(rat!=paint){
+                var hull=Array.Find(GetPieces("boat"+paint),part=>part.name=="Hull");
+                rig.transform.Find("Hull").GetComponent<MeshFilter>().sharedMesh=hull.mesh;
+            }
+            return rig;
         }
 
         public static GameObject Make(string key, Transform parent, Material material)

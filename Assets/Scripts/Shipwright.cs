@@ -7,9 +7,9 @@ namespace Regatta
 {
     // Hardware for the PRM2 hydroplanes. The two pieces are rigid in their
     // own spaces. Only RegattaArt drives the pilot's existing Head joint.
-    public static class Shipwright
+    public static partial class Shipwright
     {
-        static readonly Mesh[] trim=new Mesh[8], insignia=new Mesh[8];
+        static readonly Mesh[,] trim=new Mesh[8,3], insignia=new Mesh[8,2];
         static readonly Vector3 aft=Vector3.back, up=Vector3.up, right=Vector3.right;
         static readonly Color ink=Paint(0x171833), indigo=Paint(0x243260), teal=Paint(0x156482);
         static readonly Color brass=Paint(0xf49d2e), honey=Paint(0xffcf57), gold=Paint(0xffe684);
@@ -20,26 +20,40 @@ namespace Regatta
         static readonly Color aqua=new Color(.18f,1.34f,1.5f), hot=new Color(1.4f,1.65f,1.69f);
         static Color Paint(int rgb) => new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
 
-        public static void Dress(GameObject rig,Material solid,int id)
+        // Shared by the dock and the simulation. All options live below the
+        // visual rig. The physical shell, aim, inventory and springs stay put.
+        public static GameObject Outfit(Transform parent,Material solid,int rat,int paint,int kit)
+        {
+            rat=Clamp(rat,0,7);paint=Clamp(paint,0,7);kit=Clamp(kit,0,2);
+            var rig=RegattaArt.MakeBoat(parent,solid,rat,paint);
+            Dress(rig,solid,rat,paint,kit,true);
+            return rig;
+        }
+
+        public static void Dress(GameObject rig,Material solid,int id) =>
+            Dress(rig,solid,id&7,id&7,0,false);
+
+        static void Dress(GameObject rig,Material solid,int rat,int paint,int kit,bool custom)
         {
             if(!rig || !solid || rig.transform.Find("Shipyard")) return;
-            id &= 7;
-            if(!trim[id])
+            if(!trim[paint,kit])
             {
                 var shop=new Builder();
-                shop.FitHull(RaceDirector.livery[id]);
-                trim[id]=shop.Finish("Hydroplane fittings "+id);
+                shop.FitHull(RaceDirector.livery[paint],kit);
+                trim[paint,kit]=shop.Finish("Hydroplane fittings "+paint+"/"+kit);
             }
-            Install(rig.transform,trim[id],solid);
+            Install(rig.transform,trim[paint,kit],solid);
             Transform head=rig.transform.Find("Head");
             if(!head) return;
-            if(!insignia[id])
+            int style=custom?1:0;
+            if(!insignia[rat,style])
             {
                 var shop=new Builder();
-                shop.FitPilot(id);
-                insignia[id]=shop.Finish("Pilot insignia "+id);
+                shop.FitPilot(rat);
+                if(custom)shop.Headgear(rat);
+                insignia[rat,style]=shop.Finish("Pilot insignia "+rat);
             }
-            Install(head,insignia[id],solid);
+            Install(head,insignia[rat,style],solid);
         }
 
         static void Install(Transform parent,Mesh mesh,Material material)
@@ -53,7 +67,7 @@ namespace Regatta
             renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
         }
 
-        sealed class Builder
+        sealed partial class Builder
         {
             readonly List<Vector3> pos=new List<Vector3>(), normals=new List<Vector3>();
             readonly List<Color> colors=new List<Color>();
@@ -126,7 +140,7 @@ namespace Regatta
                 }
             }
 
-            public void FitHull(Color livery)
+            public void FitHull(Color livery,int kit)
             {
                 // The original hull is a flared 1:1.795 ellipse. The stripes
                 // tuck below its existing brass nail heads and walnut rail.
@@ -137,7 +151,9 @@ namespace Regatta
                 for(int s=-1;s<=1;s+=2)
                 {
                     Engine(s);
-                    Fin(s,livery);
+                    if(kit==1)Speedster(s,livery);
+                    else if(kit==2)Corsair(s,livery);
+                    else Fin(s,livery);
                     Cleat(s);
                     for(int j=0;j<2;j++)
                     {

@@ -9,9 +9,26 @@ Press **Enter** and hold **W**. Steer with **A/D** and aim independently with th
 ## Play with friends
 
 1. Open **Play online** in the [browser build](https://camluck.github.io/pierat-play/broadside/). Pick a pilot name, create a room and copy its invite link or eight-character code.
-2. Each friend opens the game on their own device, joins and presses **Ready**. One seat per browser. Choose the arena, mode and number of bots. Turn bots down to zero for a duel.
+2. Each friend opens the invite on their own device, picks a rat, boat style and paint, then presses **Ready up**. The host can customize too, and picks the arena, mode and number of bots. Set bots to zero for a duel.
 3. The host starts the round. Keep the host tab active. After the horn, everyone returns to the same room in five seconds. The room remembers wins and the last scores. Change the rules or play again.
 4. **Esc** or **P** opens the leave prompt. Confirm with **Enter**. Online rounds continue while the prompt is up. A bot takes a departing guest’s seat until the horn. New pilots can join between rounds. Closing the host tab ends the room.
+
+## Meet at the dock
+
+![The eight pilots lined up in their custom boats in the Unity dock](Gallery/Broadside-Lineup.png)
+
+Boats appear in join order. Look for the lime **You** label. Drag across the water to turn your boat and double-click to reset. With the lineup focused, use **←** or **→** to rotate and **Home** to reset.
+
+- Pick Pip, Skiff, Pickle, Scamp, Jelly, Miso, Blitz or Toast. Each has a signature accessory.
+- Choose the twin jets on **Classic**, the checkered racing fins on **Speedster** or the flags and gunports on **Corsair**. Add one of eight paints, or hit **Shuffle** to change all three choices at once.
+- Everyone sees the changes live. Friends can match on purpose. All 192 combinations have the same handling and collision shape. Your browser remembers your last selection.
+- If you edit your look after you ready up, press **Ready up** again. You can change it between rounds without leaving the room.
+
+![Miso in a mint Speedster, Skiff in a cherry Corsair and Jelly in a mango Classic](Gallery/Broadside-Marina.png)
+
+[Miso on the starting grid with the same mint Speedster](Gallery/Broadside-Dressed.png)
+
+## Choose a game
 
 | Mode | How to win |
 | --- | --- |
@@ -108,7 +125,7 @@ Based on [Playtest 07](https://github.com/camluck/pierat/tree/archive/pie-rat-07
 
 Online play uses PeerJS 1.5.5, loaded on demand, and its public signaling service to connect browsers. The host runs physics, cooldowns, scoring and the clock. Guests transmit controls and aim over WebRTC and interpolate the shared state. Only invite people you trust. A room code grants access and direct connections can reveal network addresses to participants. Restrictive networks may prevent a connection. There is no dedicated game server, permanent leaderboard or host migration.
 
-- Run `node Tests/Party/spec.mjs` for the simulated room tests. The Unity trials separately check remote aiming, host damage, bot substitution, round-trip world state and guest results.
+- Run `node Tests/Party/spec.mjs` for simulated room tests, including late joins, quick edits, invalid selections, saved looks and seat changes. The Unity trials check all eight berths, model selection, unchanged physics, match and rematch transitions, remote aiming, host damage, bot substitution, round-trip world state and guest results.
 - **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. Combat tests check short taps, sustained fire, shared cooldowns, moving targets, cover, point-blank shots, drive-bys, rear fire and shooting on a rail. The course trials cover 18 ramp launches, eight rails in both directions, the rail-to-ring transfer, four island tunnels, the original mode boundaries and the opening for two to eight boats. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
 - **Pie Rat → Build Web** requires Web Build Support. Serve the checked-in player with `python3 -m http.server 8000 --directory docs` and visit [localhost](http://localhost:8000/).
 - To deploy, copy the new `Builds/Web` output into this branch's `docs` and only the [corresponding player directory](https://github.com/camluck/pierat-play/tree/main/broadside). Keep the 07 root build and other game directories intact.

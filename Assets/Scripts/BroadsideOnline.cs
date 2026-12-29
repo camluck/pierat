@@ -23,7 +23,7 @@ namespace Regatta
         string[] lineup;
         float nextWorld,nextInput,arrival;
         bool firstFrame;
-        [Serializable] sealed class StartOrder { public int map,rule,bots,viewer;public string[] names; }
+        [Serializable] sealed class StartOrder { public int map,rule,bots,viewer;public string[] names;public int[] rats,paints,kits; }
         [Serializable] sealed class Result { public int[] scores;public int winner;public string final; }
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int PieRat_OpenRoom(int manual);
@@ -69,10 +69,11 @@ namespace Regatta
             switch(msg[0]){
                 case 'X':EndRound(false);break;
                 case 'H':EndRound(true);break;
+                case 'P':Preview(JsonUtility.FromJson<StartOrder>(msg.Substring(1)));break;
                 case 'S':
                     if(online)break;
                     var s=JsonUtility.FromJson<StartOrder>(msg.Substring(1));
-                    BeginRound(s.map,s.rule,s.bots,s.viewer,s.names);break;
+                    BeginRound(s.map,s.rule,s.bots,s.viewer,s.names,s.rats,s.paints,s.kits);break;
                 case 'W':if(replica)ReadWorld(msg);break;
                 case 'D':case 'I':
                     if(!online||replica||msg.Length<2)break;
@@ -86,15 +87,18 @@ namespace Regatta
                     break;
             }
         }
-        internal void BeginRound(int map,int variant,int fill,int viewer,string[] names){
+        internal void BeginRound(int map,int variant,int fill,int viewer,string[] names,int[] rats=null,int[] paints=null,int[] kits=null){
             if((uint)map>=4||(uint)variant>=3||fill<0||names.Length+fill<2||names.Length+fill>8||
                (uint)viewer>=names.Length)throw new InvalidDataException();
+            outfits=Styles(names.Length,rats,paints,kits);
+            CloseDock();
             local=(mode,stage,rule,size,crewSize);
             mode=4;stage=map;rule=variant;size=names.Length+fill;crewSize=1;
             Viewer=viewer;lineup=names;online=true;partyOpen=partyQuit=false;
             StartGame();
         }
         void EndRound(bool lobby){
+            CloseDock();outfits=null;
             if(online){
                 (mode,stage,rule,size,crewSize)=local;
                 online=partyQuit=false;Viewer=0;lineup=null;

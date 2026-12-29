@@ -7,6 +7,19 @@ mergeInto(LibraryManager.library, {
   PieRat_Send: function (data) {
     window.Party.send(UTF8ToString(data));
   },
+  PieRat_DockFrame: function (address) {
+    var dock = document.getElementById('party-dock');
+    if (!dock || !dock.offsetHeight) return;
+    var frame = dock.getBoundingClientRect();
+    var screen = document.getElementById('unity-canvas').getBoundingClientRect();
+    if (!screen.width || !screen.height) return;
+    var i = address >> 2;
+    HEAPF32[i] = (frame.left - screen.left) / screen.width;
+    HEAPF32[i+1] = (screen.bottom - frame.bottom) / screen.height;
+    HEAPF32[i+2] = frame.width / screen.width;
+    HEAPF32[i+3] = frame.height / screen.height;
+    HEAPF32[i+4] = window.dockTurn || 0;
+  },
   PieRat_Poll: function () {
     var msg = window.Party.poll();
     if (!msg) return 0;
