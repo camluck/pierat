@@ -8,14 +8,14 @@ namespace Regatta
         // These variants share Broadside's controls, hull damage and 90-second
         // clock. Only the host settles hits, gate crossings and possession.
         public int rule;
-        public static readonly string[] RuleNames={"Broadside","Crown Chase","Port Royale"};
+        public static readonly string[] RuleNames={"Broadside","Crown Chase","Port Royale","Pie Run"};
         public string RuleName=>RuleNames[rule];
-        public string RuleBrief=>rule==1?"Hit the crown holder. Keep it for +10/s.":
+        public string RuleBrief=>pieRun?"Feed the fish +10 per pie. Three pay +40.":rule==1?"Hit the crown holder. Keep it for +10/s.":
             rule==2?"Claim the four tunnels. Each pays +5/s.":"Deal damage, sink rivals and run the gold ring.";
-        public string RuleHint=>rule==1?(crownId<0?"First hit wins the crown":"Hold the crown for +10/s"):
+        public string RuleHint=>pieRun?"Carry pies through the fish’s gold ring":rule==1?(crownId<0?"First hit wins the crown":"Hold the crown for +10/s"):
             rule==2?"Cross a ring to take its port":"Gold passage   +55    /    Repair";
-        public string RuleStat=>rule==1?"CLAIMS":rule==2?"CAPTURES":"RING PTS";
-        public string RuleDetail=>rule==1?"First hit claims the crown. Hit the holder to steal it after 1s. Hold for +10/s.":
+        public string RuleStat=>pieRun?"PIES FED":rule==1?"CLAIMS":rule==2?"CAPTURES":"RING PTS";
+        public string RuleDetail=>pieRun?"Sail through the fish’s gold ring. Each pie pays 10 points. Bring three at once for 40.":rule==1?"First hit claims the crown. Hit the holder to steal it after 1s. Hold for +10/s.":
             rule==2?"Cross a ring to fly your flag. Each port pays +5/s until stolen. Revisit after 6s.":
             "Score hull damage. Sinks add 25, air hits add 10. Take gold rings for 55 or blue for 20.";
 
@@ -29,7 +29,8 @@ namespace Regatta
             crownId=-1;crownUnlock=0;
             for(int i=0;i<portOwner.Length;i++)portOwner[i]=-1;
             System.Array.Clear(earnings,0,earnings.Length);
-            if(rule!=0)ports.BeginParty(this);
+            if(pieRun)BeginFeeding();
+            else if(rule!=0)ports.BeginParty(this);
         }
         bool ClaimCrown(Skiff a,Skiff b,bool sink){
             if(a.dead>0||a.hp<=0||a==b)return false;
@@ -64,7 +65,7 @@ namespace Regatta
             if(rule==2)foreach(int id in portOwner)if(id>=0)Credit(id,dt*5);
         }
         void PaintParty(){
-            if(rule!=0)ports.PaintParty(this);
+            if(rule==1||rule==2)ports.PaintParty(this);
         }
     }
 }

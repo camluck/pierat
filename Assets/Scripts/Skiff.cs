@@ -196,7 +196,7 @@ namespace Regatta
             grindMetres=0;grindStart=-10;
             insideJet=-1;currentTime=0;currents=0;System.Array.Clear(readyJet,0,readyJet.Length);
             guard=revive?1.5f:g.race?1.3f:0;hp=100;fuel=100;bleed=cargo=rail=0;dead=active=reel=spin=contact=shock=flash=charge=0;
-            if(g.broadside)cargo=revive?1:2;
+            if(g.broadside&&!g.pieRun)cargo=revive?1:2;
             jetDelay=freeFall=flip=grace=buffer=railLock=control=roundTrip=impact=kick=0;canDodge=wet=snap=true;
             slide=boost=launched=false;hooked=null;
             peel=peelSide=shoreTime=skid=glide=release=jolt=waterGrace=shakeGuard=0;

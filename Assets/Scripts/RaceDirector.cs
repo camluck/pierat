@@ -40,9 +40,9 @@ namespace Regatta
         public bool muted,hints=true;
         bool sessionMute;
         public float sensitivity=>handling==0?.79f:handling==1?1:1.19f;
-        public Vector3 goal=>zones[zone];
-        public Vector3 next=>zones[future];
-        public Vector3 Target(Skiff b)=>broadside?Rival(b):race?gates[b.nextGate]:goal;
+        public Vector3 goal=>pieRun?shoal:zones[zone];
+        public Vector3 next=>pieRun?lead:zones[future];
+        public Vector3 Target(Skiff b)=>pieRun?goal:broadside?Rival(b):race?gates[b.nextGate]:goal;
         public float time,left,move,bite,countdown;
         float dive;
         public int winner=-1;
@@ -68,7 +68,10 @@ namespace Regatta
 #if UNITY_WEBGL && !UNITY_EDITOR
             string source=(Application.absoluteURL??"").Split('#')[0];
             int mark=source.IndexOf('?');
-            sessionMute=mark>=0 && System.Array.IndexOf(source.Substring(mark+1).Split('&'),"mute=1")>=0;
+            if(mark>=0)foreach(var option in source.Substring(mark+1).Split('&')){
+                if(option=="mute=1")sessionMute=true;
+                if(option=="mode=pie-run")rule=PieRule;
+            }
 #endif
             muted=sessionMute||PlayerPrefs.GetInt("Mute",0)==1;handling=PlayerPrefs.GetInt("Rudder",1);
             hints=PlayerPrefs.GetInt("Coach",1)!=0;
@@ -102,7 +105,7 @@ namespace Regatta
         void OnDestroy(){Time.timeScale=1;Cursor.visible=true;}
         void Release(){
             if(match){sound.End(fx);match.SetActive(false);course.Dispose();Destroy(match);fx=null;}
-            drops.Clear();shots.Clear();flights.Clear();System.Array.Clear(ramAgain,0,64);foyer.SetActive(true);
+            feeding=null;drops.Clear();shots.Clear();flights.Clear();System.Array.Clear(ramAgain,0,64);foyer.SetActive(true);
         }
         public void Home(){Release();SetPage(Page.Home);}
         public void StartGame(){
@@ -189,7 +192,8 @@ namespace Regatta
             if(replica||page!=Page.Run)return;
             float dt=Time.fixedDeltaTime;time+=dt;
             if(!race&&!practice){left=Max(0,left-dt);if(left==0){Finish();return;}}
-            if(!race&&!broadside){
+            if(pieRun){Swim();bite=Max(0,bite-dt/.6f);}
+            else if(!race&&!broadside){
                 bite=Max(0,bite-dt*2.8f);move-=dt;
                 if(move<=0){
                     zone=future;future=(zone+Random.Range(1,8))%8;move+=45;fx.Pop("move",goal);
@@ -216,6 +220,7 @@ namespace Regatta
                 }
             }
             Ordnance(dt);
+            if(pieRun)BankPies();
             if(broadside)return;
             foreach(var b in boats){
                 if(b.dead>0)continue;
@@ -250,7 +255,10 @@ namespace Regatta
         }
         void Collect(Skiff b,bool theft){
             b.cargo++;b.bleed=0;
-            if(broadside){if(theft)b.stolen++;if(b.cargo==3)b.Say("Pies loaded",.55f);}
+            if(pieRun){
+                if(theft)b.stolen++;
+                b.Say(b.cargo==3?"Full tray!   Feed the fish":(theft?"Stolen!   ":"")+b.cargo+" / 3 pies",.8f);
+            }else if(broadside){if(theft)b.stolen++;if(b.cargo==3)b.Say("Pies loaded",.55f);}
             else if(theft){b.stolen++;b.Say("Pie stolen!",.72f);}else if(b.cargo==6)b.Say("Full load!",1);
             fx.Pop("pie",b.p+Vector3.up,b.id);
         }
@@ -271,8 +279,9 @@ namespace Regatta
                     }else fleet[i]=new Vector4(0,0,-1,0);
                 }
                 if(broadside){ports.Paint(this);PaintParty();}
-                look.Jets(jets);look.Pilots(fleet);look.Goal(Target(boats[Viewer]),race||broadside?0:range);
-                if(!race&&!broadside){
+                look.Jets(jets);look.Pilots(fleet);look.Goal(Target(boats[Viewer]),race||broadside&&!pieRun?0:range);
+                if(pieRun)PaintFeeding(dt);
+                else if(!race&&!broadside){
                     float close=999;
                     for(int i=0;i<humans;i++)close=Min(close,Dist(goal,boats[i].p));
                     // Dive under a scoring pass until the lens clears the crown. The

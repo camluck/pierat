@@ -41,7 +41,7 @@ namespace Regatta
             b.hp=Max(0,b.hp-damage);b.shock=1;b.impact=.65f;
             if(who!=null){who.hits++;who.flash=.7f;}
             if(!physicalContact)fx.Pop("hit",b.p+Vector3.up,b.id);
-            int spillAt=broadside?28:10;
+            int spillAt=pieRun?20:broadside?28:10;
             b.bleed+=damage;int count=b.hp==0?b.cargo:Min(b.cargo,b.bleed/spillAt);
             b.bleed%=spillAt;
             if(count>0){Scatter(b,count,Flat(kick).normalized);b.Say("-"+count+"  Spilled!");}

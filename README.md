@@ -10,6 +10,21 @@ Press **Enter** and hold **W**. Steer with **A/D** and aim independently with th
 | --- | --- | --- |
 | ![Game mode and arena selectors](Gallery/Broadside-Setup.png) | ![How to play and control map](Gallery/Broadside-Help.png) | ![Eight pilots ranked after a round](Gallery/Broadside-FullResults.png) |
 
+## Pie Run
+
+[Play Pie Run](https://camluck.github.io/pierat-play/broadside/?mode=pie-run) · [Start muted](https://camluck.github.io/pierat-play/broadside/?mode=pie-run&mute=1)
+
+Collect pies and drive into the crowned fish’s gold ring. The fish swims continuously, so cut across its path or press **V** to track it. A single pie earns 10 points, two earn 20, and a full tray of three earns **40**. Each pie also repairs four hull points. Highest score after 90 seconds wins.
+
+- Start with an empty tray. Follow the gold pointer to a floating pie, or pass through a tunnel for a pie and repairs.
+- The fish icon marks the target. The arrow ahead of it on the radar shows where it will swim in three seconds.
+- Right-click spends one pie to attack. Use left-click or a gadget to save the cargo. Every 20 damage knocks a pie loose and a sink spills the rest. Steal loose pies and deliver them yourself.
+- Pick **Match setup → Game mode → Pie Run** for bots or split screen. The host can also select **Pie Run** in any online room. All four arenas support it.
+
+| Collect | Intercept | Deliver |
+| --- | --- | --- |
+| ![Lining up a floating pie](Gallery/Broadside-PiePickup.png) | ![Closing on the crowned fish with a full tray](Gallery/Broadside-PieRun.png) | ![Delivering a tray inside the gold ring](Gallery/Broadside-PieServed.png) |
+
 ## Play with friends
 
 1. Open **Play online** in the [browser build](https://camluck.github.io/pierat-play/broadside/). Pick a pilot name, create a room and copy its invite link or eight-character code.
@@ -39,13 +54,14 @@ Boats appear in join order. The roster shows each pilot’s rat and readiness, t
 | Broadside | Score damage, sink rivals, land airborne shots and chain rail exits into gold rings. |
 | Crown Chase | First hit claims the crown. The holder earns 10 points per second. After a one-second grace period, hit the holder to take it. |
 | Port Royale | Sail through a tunnel to capture it. Each port you hold pays 5 points per second. Rivals can steal it immediately. Each boat waits six seconds to reuse that ring. |
+| Pie Run | Feed the swimming fish. Three pies in one trip are worth 40 points. |
 
 | Neon Narrows | Cinder Cove |
 | --- | --- |
 | ![Neon Narrows from the chase camera](Gallery/Broadside-Neon.png) | ![Cinder Cove from the chase camera](Gallery/Broadside-Cinder.png) |
 | Weave between the towers or cut across the bends on a ramp. | Jump the center of the caldera or skirt the outer cliffs to steal a port. |
 
-All three modes work on Sunstroke Cay, Tub Trouble, Neon Narrows and Cinder Cove. **Match setup** also offers these combinations locally, with bots or two-player split screen.
+All four modes work on Sunstroke Cay, Tub Trouble, Neon Narrows and Cinder Cove. **Match setup** also offers these combinations locally, with bots or two-player split screen.
 
 ## Pick your opening
 
@@ -95,8 +111,8 @@ You can fire on the rails or in midair. The gun is always available, even while 
 
 ## How the fight works
 
-- Every point of hull you remove scores one. A sink adds **25**. Land a hit from at least 1.5 m up for **10** extra. Projectile height counts at launch. An opponent with four hull left is worth 39 on an aerial knockout.
-- Start with two pies and carry three. Throws lead the opponent at release. Dodge after the throw or intercept a shot meant for someone else. Chain hits within 2.25 seconds to keep the counter going.
+- In Broadside, every point of hull you remove scores one. A sink adds **25**. Land a hit from at least 1.5 m up for **10** extra. Projectile height counts at launch. An opponent with four hull left is worth 39 on an aerial knockout.
+- Carry up to three pies. Start with two in combat modes and an empty tray in Pie Run. Throws lead the opponent at release. Dodge after the throw or intercept a shot meant for someone else. Chain hits within 2.25 seconds to keep the counter going.
 - The center ring pulls boats inward, then erupts six seconds into the round and every ten seconds after that. Ride it to regain boost and an air dodge. Jump just before the pulse to slip through.
 - Hits bend the hull and snap the pilot back. Brief protection after a hit gives the other boat a chance to steer away. The most points at the horn wins.
 

@@ -246,7 +246,7 @@ namespace Regatta
             Plate(mid+97,y-173,width-195,2,thin,0);
             bool classic=!g.broadside;
             string intro=classic?(g.race?"Win two laps through the gates.":g.practice?"Try every weapon with unlimited boost.":g.rush?"Deliver 25 pies in a minute.":"Feed the fish before the other pilots."):
-                g.rule==0?"Sink rivals and chase the gold ring.":g.rule==1?"Steal the crown and hold it for points.":"Claim the four ports and defend them.";
+                g.pieRun?"Collect pies and feed the moving fish.":g.rule==0?"Sink rivals and chase the gold ring.":g.rule==1?"Steal the crown and hold it for points.":"Claim the four ports and defend them.";
             Left(intro,x+2,y-117,20,frost);
             Button("Play "+Mode,mid,y-(online?52:36),width,70,"play",33);
             if(online)Button("Play online",mid,y+28,width,70,"crew",33);
@@ -369,9 +369,9 @@ namespace Regatta
                 Left(pad[i],l+894,h,z,i==0?aqua:frost);
             }
             if(g.broadside){
-                Left("Pies",l,y+184,19,aqua);Left("Right click or R   /   K   /   Right stick click     Throw one pie. Carry up to three.",l+120,y+184,19,frost);
+                Left("Pies",l,y+184,19,aqua);Left(g.pieRun?"Carry up to three. Right click throws one at rivals. V tracks the fish.":"Right click or R   /   K   /   Right stick click     Throw one pie. Carry up to three.",l+120,y+184,19,frost);
                 Left("Rings",l,y+218,19,aqua);Left(g.rule==0?"Pass through for +20, repairs and ammo. Gold pays +55 and moves every 15s.":"Cross the center of a tunnel to repair your hull, restock pies and refuel.",l+120,y+218,19,frost);
-                Left(g.rule==0?"Rail link":"Grind",l,y+252,19,aqua);Left(g.rule==0?"Grind 32 m and reach a ring within 5s of leaving the rail for +20 more.":"Line up with a raised rail at speed. Steer and jump to break away.",l+120,y+252,19,frost);
+                Left(g.pieRun?"Steals":g.rule==0?"Rail link":"Grind",l,y+252,19,aqua);Left(g.pieRun?"Every 20 damage spills a pie. Sink a rival to spill their whole tray.":g.rule==0?"Grind 32 m and reach a ring within 5s of leaving the rail for +20 more.":"Line up with a raised rail at speed. Steer and jump to break away.",l+120,y+252,19,frost);
             }else{
             Left("Boost",l,y+184,19,acid);Left("Drive through a mint swirl for a burst. Hold boost for manual thrust.",l+97,y+184,19,frost);
             Left("Grind",l,y+218,19,acid);Left("Line up with a raised rail at speed. Steer and jump to launch in that direction.",l+97,y+218,19,frost);
@@ -516,7 +516,7 @@ namespace Regatta
             Tag(g.broadside?"POINTS":g.race?"GATES":"SERVED",scoreX,heading,16,aqua);
             if(g.broadside)Tag(g.RuleStat,x-4,heading,16,dim);
             Tag("HITS",hitX,heading,16,dim);
-            Tag(g.broadside?"BEST CHAIN":"STEALS",x+304,heading,16,dim);
+            Tag(g.broadside&&!g.pieRun?"BEST CHAIN":"STEALS",x+304,heading,16,dim);
             Tag("SUNK",x+478,heading,16,dim);
             foreach(var boat in g.boats){
                 int place=PlaceFor(g.boats,boat,out int n);
@@ -529,7 +529,7 @@ namespace Regatta
                 Label(""+boat.score,scoreX,r-1,30,mine?acid:frost,true);
                 if(g.broadside)Tag(""+g.portPoints[boat.id],x-4,r,19,aqua);
                 Tag(""+boat.hits,hitX,r,19,frost);
-                Tag(""+(g.broadside?g.volleys[boat.id].best:boat.stolen),x+304,r,19,frost);
+                Tag(""+(g.broadside&&!g.pieRun?g.volleys[boat.id].best:boat.stolen),x+304,r,19,frost);
                 Tag(""+boat.sunk,x+478,r,19,frost);
             }
             if(g.online){
@@ -543,7 +543,7 @@ namespace Regatta
             Button("Home",l+643,baseY+56,214,66,null,29);
             if(count<6){
                 var boat=g.boats[g.Viewer];
-                Right(g.broadside?"Longest chain     "+g.volleys[boat.id].best:g.race?"Completed "+boat.passed+" of 18 gates":g.rush?boat.score+" of 25 served":"Biggest delivery     "+boat.best+" / 6",x+548,baseY+56,19,dim);
+                Right(g.pieRun?"Pies fed     "+g.portPoints[boat.id]:g.broadside?"Longest chain     "+g.volleys[boat.id].best:g.race?"Completed "+boat.passed+" of 18 gates":g.rush?boat.score+" of 25 served":"Biggest delivery     "+boat.best+" / 6",x+548,baseY+56,19,dim);
             }
         }
 

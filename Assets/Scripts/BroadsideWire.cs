@@ -58,6 +58,7 @@ namespace Regatta
             using var w=new BinaryWriter(stream);
             w.Write((byte)page);w.Write((byte)boats.Length);w.Write((sbyte)winner);
             w.Write(time);w.Write(left);w.Write(countdown);w.Write(blowIn);
+            if(pieRun)w.Write(bite);
             w.Write((sbyte)crownId);w.Write(crownUnlock);
             foreach(int owner in portOwner)w.Write((sbyte)owner);
             foreach(var jet in jets)w.Write((byte)RoundToInt(jet.w*255));
@@ -104,6 +105,7 @@ namespace Regatta
             if((nextPage!=Page.Grid&&nextPage!=Page.Run&&nextPage!=Page.Results)||r.ReadByte()!=boats.Length)
                 throw new InvalidDataException();
             winner=Slot(r);time=Scalar(r);left=Scalar(r);countdown=Scalar(r);blowIn=Scalar(r);
+            if(pieRun){bite=Clamp01(Scalar(r));Swim();}
             crownId=Slot(r);crownUnlock=Scalar(r);
             for(int j=0;j<4;j++)portOwner[j]=Slot(r);
             for(int j=0;j<jets.Length;j++)jets[j].w=r.ReadByte()/255f;

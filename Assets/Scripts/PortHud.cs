@@ -105,8 +105,90 @@ namespace Regatta
             Tag(wait>0?"READY IN "+CeilToInt(wait)+"s":owner<0?"CAPTURE  +5/s":"STEAL  +5/s",px,py,15,wait>0?dim:owner<0?aqua:gold);
             Mark("vector",px,py+22,15,owner<0?aqua:g.boats[owner].color,-90);
         }
+        void FishChart(float x,float y,float unit){
+            var pos=g.goal;
+            float px=x+pos.x*unit,py=y-pos.z*unit;
+            // A lead pip shows the direction of travel, never another bank.
+            var lead=Flat(g.next-pos).normalized;
+            if(lead.sqrMagnitude>.5f)
+                Mark("vector",px+lead.x*16,py-lead.z*16,10,amber,Atan2(lead.z,lead.x)*Rad2Deg);
+            float size=22+5*g.bite;
+            Plate(px,py,size+2,size+2,navy,13);
+            Icon("fish",px,py,size);
+        }
+        static Vector3 PieRoute(Skiff b,RaceDirector g){
+            float best=float.PositiveInfinity;
+            Vector3 route=g.goal;
+            foreach(var item in g.course.items){
+                if(item.kind>=0||item.due>g.time)continue;
+                var to=Flat(item.p-b.p);
+                // Favor the next pickup in the current lane over turning
+                // around to retrieve one barely missed at speed.
+                float cost=to.magnitude-14*Vector3.Dot(to.normalized,b.f);
+                if(cost>=best)continue;
+                best=cost;route=item.p;
+            }
+            return route;
+        }
+        void PieGuide(Skiff b,Camera cam,float w,float h){
+            bool loaded=b.cargo>0;
+            if(!loaded&&g.JustFed(b))return;
+            Vector3 goal=g.goal,route=loaded?goal:PieRoute(b,g);
+            bool gather=!loaded&&route!=goal;
+            float x=split?w*.5f+222:132,y=split?51:301;
+            Surface(x,y,216,60);
+            Bearing(cam,route-b.p,x-83,y,amber);
+            Left(loaded?"FEED FISH":"GET PIES",x-57,y-12,19,amber,true);
+            Right(RoundToInt(Dist(b.p,route))+" m",x+92,y-12,18,frost,true);
+            for(int j=0;j<3;j++){
+                float u=x-46+j*27;
+                if(j<b.cargo)Icon("pie",u,y+11,24);
+                else Plate(u,y+12,18,7,ghost,3);
+            }
+            Right(loaded?"+"+RaceDirector.PieValue(b.cargo)+" PTS":"0 / 3",x+92,y+11,17,b.cargo==3?signal:hudText,true);
+            if(g.time<.65f)return;
+
+            // Retain a single bearing at the edge when the fish is behind
+            // the camera. Give the 3D bite animation room on the final pass.
+            float distance=Dist(b.p,goal);
+            var q=cam.WorldToViewportPoint(goal+Vector3.up*9);
+            bool edge=q.z<1||q.x*w<92||q.x*w>w-92;
+            if(distance>range&&(distance>=42||edge)){
+                bool right=cam.transform.InverseTransformPoint(goal).x>=0;
+                float px=edge?(right?w-96:96):q.x*w;
+                float py=edge?h*.45f:Clamp((1-q.y)*h-44,119,h*.38f);
+                if(!split&&px<330)py=Max(py,375);
+                for(int attempt=0;attempt<3&&py<h-178;attempt++,py+=62){
+                    if(!Claim(px,py+5,edge?190:156,58))continue;
+                    float direction=right?1:-1;
+                    float layout=edge?direction:1;
+                    Plate(px,py,146,38,scan,7);
+                    Icon("fish",px-layout*51,py,31+4*g.bite);
+                    Tag("FISH",px-layout*11,py,15,amber);
+                    Tag(RoundToInt(distance)+" m",px+layout*39,py,14,frost);
+                    if(edge)Mark("vector",px+direction*82,py,21,amber,right?0:180);
+                    else Mark("vector",px,py+26,18,amber,-90);
+                    break;
+                }
+            }
+            if(!gather||Dist(b.p,route)>100)return;
+            var pickup=cam.WorldToViewportPoint(route+Vector3.up);
+            if(pickup.z<2||pickup.x<.03f||pickup.x>.97f||pickup.y<.34f||pickup.y>.89f)return;
+            float ux=w*pickup.x,uy=h*(1-pickup.y);
+            // Aim and hit markers take priority. Put the pickup marker
+            // below the pie when the crosshair occupies the space above.
+            for(int side=-1;side<=1;side+=2){
+                float cy=uy+side*51;
+                if(cy>h*.63f||cy<30||!Claim(ux,cy-side*6,44,56))continue;
+                Plate(ux,cy,35,35,scan,18);
+                Icon("pie",ux,cy,30);
+                Mark("vector",ux,cy-side*23,14,amber,side*90);
+                break;
+            }
+        }
         void PortGuide(Skiff b,Camera cam,float w,float h){
             if(b.dead>0)return;
+            if(g.pieRun){PieGuide(b,cam,w,h);return;}
             if(g.rule==1){CrownGuide(b,cam,w);return;}
             if(g.rule==2){CaptureGuide(b,cam,w,h);return;}
             int slot=g.FeaturedCut;

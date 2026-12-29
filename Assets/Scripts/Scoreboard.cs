@@ -43,7 +43,15 @@ namespace Regatta {
             }
             if(!g.race){
                 foreach(var it in g.course.items){
-                    if(it.due>g.time || (g.broadside&&it.kind<0))continue;
+                    if(it.due>g.time)continue;
+                    if(g.pieRun&&it.kind<0){
+                        // At this scale, show the local supply route instead of
+                        // covering the chart with dots from the far shore.
+                        if(pilot.cargo<3&&Dist(pilot.p,it.p)<94)
+                            Plate(x+it.p.x*unit,y-it.p.z*unit,4.5f,4.5f,amber,2.25f);
+                        continue;
+                    }
+                    if(g.broadside&&it.kind<0)continue;
                     if(it.kind<0)Plate(x+it.p.x*unit,y-it.p.z*unit,3,3,C(255,237,152,204),1.5f);
                     else Plate(x+it.p.x*unit,y-it.p.z*unit,4,4,C(225,150,255),1,45);
                 }
@@ -52,13 +60,16 @@ namespace Regatta {
             }else foreach(var v in Course.gates)Plate(x+v.x*unit,y-v.z*unit,6,6,ice,1,45);
             foreach(var jet in g.jets)Mark("current",x+jet.x*unit,y-jet.y*unit,jet.w>0?12:8,spray);
             if(g.broadside)PortChart(pilot,x,y,unit);
-            var p=g.Target(pilot);float d=15+2*Sin(g.time*6);
-            Plate(x+p.x*unit,y-p.z*unit,d,d,gold,d*.5f);Plate(x+p.x*unit,y-p.z*unit,8,8,navy,4);
+            if(!g.pieRun){
+                var p=g.Target(pilot);float d=15+2*Sin(g.time*6);
+                Plate(x+p.x*unit,y-p.z*unit,d,d,gold,d*.5f);Plate(x+p.x*unit,y-p.z*unit,8,8,navy,4);
+            }
             foreach(var o in g.boats){
                 if(o==pilot||o.dead>0)continue;
                 Plate(x+o.p.x*unit,y-o.p.z*unit,9,9,navy,5);
                 Plate(x+o.p.x*unit,y-o.p.z*unit,6,6,o.color,4);
             }
+            if(g.pieRun)FishChart(x,y,unit);
             float angle=Atan2(pilot.f.z,pilot.f.x)*Rad2Deg;
             Mark("vector",x+pilot.p.x*unit,y-pilot.p.z*unit,24,navy,angle);
             Mark("vector",x+pilot.p.x*unit,y-pilot.p.z*unit,18,Color.white,angle);

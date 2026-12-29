@@ -421,7 +421,39 @@ async function badStyle(){
   console.log('PASS  Bad saved data, out-of-range styles, malformed host snapshot, stale edits and forged seat ignored');
 }
 
+async function pieRun(){
+  const h=client('https://camluck.github.io/pierat-play/broadside/?mode=pie-run&mute=1');
+  h.show();
+  h.action('create','Rye');
+  await until(()=>h.s.view==='room','Pie Run direct link');
+  assert.equal(h.s.rules[h.s.rule],'Pie Run');
+  const g=await join(h,'Mouse',true);
+  assert.equal(g.s.rule,3);
+  h.action('rule',0);
+  await until(()=>g.s.rule===0,'switch to combat');
+  h.action('map',1);
+  h.action('rule',3);
+  await until(()=>g.s.rule===3&&g.s.map===1,'switch to deliveries');
+  g.action('rule',1);
+  h.action('rule',4);
+  assert.equal(h.s.rule,3);
+  g.action('ready',true);
+  await until(()=>h.s.canStart,'ready to serve');
+  h.action('start');
+  await until(()=>g.s.view==='closed','Pie Run launch');
+  for(const user of [h,g]){
+    const packet=JSON.parse(await user.read('S'));
+    assert.equal(packet.rule,3);
+    assert.equal(packet.map,1);
+  }
+  h.send('L');
+  await until(()=>g.s.view==='home','end delivery test');
+  assert.equal(peers.size,0);
+  console.log('PASS  Pie Run direct link, room changes, host authority and synced launch');
+}
+
 async function main(){
+  await pieRun();
   await dock();
   await badStyle();
   await missingRoom();

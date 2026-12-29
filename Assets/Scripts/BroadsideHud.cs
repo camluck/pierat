@@ -13,6 +13,11 @@ namespace Regatta {
             Bar(115,y+11,46,3,load,load<1?amber:spray,1);
             Plate(154,y,1,26,hudLine,0);
             Control(primary?"RMB":"K",190,y,48);
+            if(g.pieRun){
+                Left("Throw",225,y-2,15,b.cargo>0?frost:hudText);
+                Bar(250,y+11,50,3,b.cargo>0?1-wait/.82f:0,amber,1);
+                return;
+            }
             for(int i=0;i<3;i++){
                 float dx=235+i*29;
                 if(i<b.cargo)Icon("pie",dx,y-1,27);
@@ -103,7 +108,7 @@ namespace Regatta {
                     Bar(x,120,154,3,1-age/2.25f,amber,1);
                 }
             }
-            if(!v.rival||b.dead>0||v.rival.dead>0||g.time<.65f)return;
+            if(g.pieRun||!v.rival||b.dead>0||v.rival.dead>0||g.time<.65f)return;
             var target=v.rival;
             bool crown=g.rule==1&&g.crownId==target.id;
             var color=crown?amber:target.color;

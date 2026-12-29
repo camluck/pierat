@@ -72,7 +72,7 @@ namespace Regatta
         readonly List<Pastry> flights=new List<Pastry>(12);
 
         void StartBroadside(){
-            course.fish.gameObject.SetActive(false);
+            course.fish.gameObject.SetActive(pieRun);
             volleys=new Volley[boats.Length];
             foreach(var b in boats){
                 volleys[b.id]=new Volley();

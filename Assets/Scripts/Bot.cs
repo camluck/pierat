@@ -26,6 +26,8 @@ namespace Regatta
         float burstUntil, nextBurst, nextHunt, chaseUntil;
         float peelUntil, nextPie;
         Vector3 peelPoint;
+        Transform pickup, missed;
+        float pickupUntil, skipUntil;
         int cut=-1;
         bool linedUp, linking;
         float routeUntil, nextRoute;
@@ -271,6 +273,73 @@ namespace Regatta
             }
         }
 
+        // Lead the swimming fish into a crossing. The visible three-second
+        // preview bends the tangent around turns. Never lead past that cue.
+        static Vector3 FeedingLine(Skiff b,RaceDirector g)
+        {
+            var now=Course.Flat(g.goal);
+            var velocity=Course.Flat(g.fishVelocity);
+            var bend=Course.Flat(g.next)-now-velocity*3;
+            float speed=Clamp(b.speed,20f,34f);
+            var target=now;
+            for(int i=0;i<3;i++){
+                float t=Min(Min(3,g.left),Course.Dist(b.p,target)/speed);
+                target=now+velocity*t+bend*(t*t/9);
+            }
+            return target;
+        }
+
+        void RunPies(Skiff b,RaceDirector g)
+        {
+            var fish=FeedingLine(b,g);
+            float leg=Course.Dist(b.p,fish);
+            bool loaded=b.cargo>0;
+            bool rush=g.left<leg/22f+2.3f;
+            bool deliver=loaded && (b.cargo==3 || leg<22 || rush || b.hp<30);
+            var target=fish;
+            Transform choice=null;
+            if(!deliver){
+                // A missed pie on the inside of a fast turn can trap a boat
+                // in a loop. Give another pickup a chance for a few seconds.
+                if(pickup && g.time>=pickupUntil){
+                    missed=pickup;skipUntil=g.time+3;
+                }
+                float best=float.PositiveInfinity;
+                void Consider(Transform item,Vector3 point,bool loose){
+                    if(item==missed && g.time<skipUntil)return;
+                    float d=Course.Dist(b.p,point);
+                    if(loaded && d>Min(60,leg+6))return;
+                    float approach=Cost(b,point);
+                    float detour=approach+Course.Dist(point,fish)-leg;
+                    // Some skippers chase the full-tray bonus more aggressively.
+                    // A useful pickup should still leave a short feeding run.
+                    if(loaded && detour>10+5*(b.id%3)+(b.cargo==2?7:0))return;
+                    float cost=Lerp(approach,detour,loaded?.68f:rush?.75f:.23f);
+                    if(item==pickup)cost-=7;
+                    if(loose)cost-=6;
+                    if(cost>=best)return;
+                    foreach(var rival in g.boats){
+                        if(rival==b || rival.dead>0 || rival.cargo>=3)continue;
+                        if(Course.Dist(rival.p,point)<Min(d-1,17)){cost+=12;break;}
+                    }
+                    if(cost>=best)return;
+                    best=cost;choice=item;target=point;
+                }
+                foreach(var it in g.course.items)
+                    if(it.kind<0 && it.due<=g.time)Consider(it.tr,it.p,false);
+                foreach(var drop in g.drops){
+                    if(!drop.tr || (drop.owner==b.id && g.time-drop.born<1.2f))continue;
+                    float t=Min(.3f,Course.Dist(b.p,drop.tr.position)/23);
+                    Consider(drop.tr,Course.Flat(drop.tr.position+drop.body.linearVelocity*t),true);
+                }
+            }
+            if(choice && choice!=pickup)pickupUntil=g.time+1.8f+Course.Dist(b.p,target)/15;
+            pickup=choice;
+            banking=loaded && !choice;
+            destination=target;
+            if(banking){aimError*=.25f;decide*=.57f;}
+        }
+
         bool StrikePass(Skiff b,RaceDirector g)
         {
             if(triggerDelay>0 || b.active>0 || b.reel>0)return false;
@@ -288,7 +357,7 @@ namespace Regatta
                 if(range>39 || range<.01f)continue;
                 // Long shots stay on the assigned pass. In melee, respond to
                 // whoever actually crossed our bow, including during a break.
-                if(range>9 && rival!=quarry && cut<0 && b.rail==0)continue;
+                if(range>9 && rival!=quarry && cut<0 && b.rail==0 && !g.pieRun)continue;
                 float dot=Vector3.Dot(delta,b.f)/range;
                 int choice=-1;
                 bool Ready(int w)=>(b.rack&(1<<w))!=0 && b.ready[w]<=g.time;
@@ -296,8 +365,8 @@ namespace Regatta
                 else if(range<6.4f && Ready(2))choice=2;
                 else if(range<6.7f && Ready(4))choice=4;
                 else if(range<8.6f && Ready(0) && dot>.54f)choice=0;
-                else if(range>9 && dot>.94f && Ready(5))choice=5;
-                else if(range>8 && dot>.95f && b.cargo>0 && nextPie<=g.time)choice=6;
+                else if(range>9 && dot>.94f && Ready(5) && (!g.pieRun || b.cargo==0))choice=5;
+                else if(!g.pieRun && range>8 && dot>.95f && b.cargo>0 && nextPie<=g.time)choice=6;
                 else if(range<33 && dot>.945f && Abs(delta.y)<2.8f && Ready(1))choice=1;
                 if(choice<0 || (choice!=6 && choice!=b.weapon && switchDelay>0))continue;
                 float cost=range-(rival==quarry?3:0);
@@ -328,6 +397,7 @@ namespace Regatta
             previousLoad=b.cargo;
             previousGate=b.passed;
             banking=false;
+            if(g.pieRun){RunPies(b,g);return;}
             if(g.broadside){PickPass(b,g);return;}
             if(g.race) {
                 // Cut towards the exit, staying well inside the scoring radius.

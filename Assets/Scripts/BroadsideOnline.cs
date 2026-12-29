@@ -88,7 +88,7 @@ namespace Regatta
             }
         }
         internal void BeginRound(int map,int variant,int fill,int viewer,string[] names,int[] rats=null,int[] paints=null,int[] kits=null){
-            if((uint)map>=4||(uint)variant>=3||fill<0||names.Length+fill<2||names.Length+fill>8||
+            if((uint)map>=4||(uint)variant>=RuleNames.Length||fill<0||names.Length+fill<2||names.Length+fill>8||
                (uint)viewer>=names.Length)throw new InvalidDataException();
             outfits=Styles(names.Length,rats,paints,kits);
             CloseDock();

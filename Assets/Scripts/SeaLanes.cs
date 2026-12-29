@@ -140,6 +140,7 @@ namespace Regatta
                     b.rb.AddForce(axis*Clamp(37-v,0,10),ForceMode.VelocityChange);
                     fx.Pop("bank",now+Vector3.up,id);
                     if(rule==2)Capture(b,i);
+                    else if(pieRun)b.Say("Repair    /    "+b.cargo+" of 3 pies",.88f);
                     else if(rule==1)b.Say("Rearmed    /    Repair",1.1f);
                     else b.Say((link?"Rail link":gold?"Gold passage":"Passage")+"   +"+bonus+"    /    Repair",1.26f);
                     break;

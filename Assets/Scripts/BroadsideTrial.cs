@@ -470,6 +470,7 @@ namespace Regatta
             Check("shared first place, distinct rows, next place fourth",shared&&Deck.PlaceFor(g.boats,g.boats[1],out row)==4&&row==3);
             Check("clock ignores fractional tick after horn",Deck.Elapsed(120.004f)=="2:00"&&Deck.Elapsed(90.007f)=="1:30");
             g.Home();yield return null;
+            yield return PieRunTrial();
             yield return Guns();
             yield return DriveBy();
             yield return PartyRulesTrial();
