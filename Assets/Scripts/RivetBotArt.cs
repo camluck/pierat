@@ -14,6 +14,7 @@ namespace Regatta
         static readonly Color ink=C(0x121526),tyre=C(0x222536),lug=C(0x343948),rail=C(0x414862),alloy=C(0x8996ab),
             edge=C(0xd7e7dc),milk=C(0xfff6d9),honey=C(0xffbb28),rust=C(0xb74b14),red=C(0xf03937),
             ice=new Color(.19f,1.36f,1.54f),hot=new Color(1.72f,1.32f,.55f),laser=new Color(1.6f,.14f,.06f);
+        static readonly Color coral=new Color(1.58f,.171f,.442f),green=C(0x188f75),lime=new Color(.66f,1.52f,.29f);
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward,O=Vector3.zero;
         static Vector3 P(float x,float y,float z)=>new Vector3(x,y,z);
         const float tau=PI*2;
@@ -22,7 +23,9 @@ namespace Regatta
         readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
         readonly Material solid;
         readonly Color coat,shade;
-        readonly int style,tool,kit,no;
+        readonly int style,tool,kit,no,core;
+        bool tracked=>style==1||style==4;
+        float wheelRadius=>style==0?.462f:tracked?.403f:style==3?.365f:.333f;
         readonly Transform sprung,head,scarf;
         readonly Transform[] wheels=new Transform[4],skirts=new Transform[2];
         Transform arm,piston,flare;
@@ -120,17 +123,17 @@ namespace Regatta
                     }
                 }
             }
-            // Seven segment numbers stamped on the rear panel.
+            // Local stamp X faces left when the painted side points at the camera.
             public void Digits(int value,Vector3 pos,Vector3 side,Vector3 up,float unit){
                 int[] mask={63,6,91,79,102,109,125,7,127,111};
                 for(int i=0;i<2;i++){
                     int code=mask[(i==0?value/10:value)%10];
-                    var mid=pos+side*(unit*(i==0?-.74f:.74f));
+                    var mid=pos-side*(unit*(i==0?-.74f:.74f));
                     for(int j=0;j<7;j++)if((code&(1<<j))!=0){
                         bool horizontal=j==0||j==3||j==6;
                         float x=horizontal?0:j==1||j==2?.5f:-.5f;
                         float y=j==6?0:j==0?1:j==3?-1:j==1||j==5?.5f:-.5f;
-                        var p=mid+(side*x+up*y)*unit;
+                        var p=mid+(-side*x+up*y)*unit;
                         var h=side*(unit*(horizontal?.51f:.136f));var v=up*(unit*(horizontal?.136f:.48f));
                         Face(p-h-v,p+h-v,p+h+v,Vector3.Cross(side,up),milk,p-h+v);
                     }
@@ -148,7 +151,8 @@ namespace Regatta
             r.lightProbeUsage=LightProbeUsage.Off;r.reflectionProbeUsage=ReflectionProbeUsage.Off;
             shell.Add(r);return t;
         }
-        public RivetBotArt(Transform root,Material solid,int pilot,int chassis,int weapon,int utility,Color paint,int number){
+        public RivetBotArt(Transform root,Material solid,int pilot,int chassis,int weapon,int utility,Color paint,int number,int core=0){
+            this.core=core;
             this.solid=solid;style=chassis;tool=weapon;kit=utility;no=Abs(number)%100;
             coat=paint;shade=Color.Lerp(ink,coat,.53f);clock=pilot*1.147f;
             sprung=Mount(root,"Suspension",O);
@@ -165,8 +169,9 @@ namespace Regatta
         }
         void BuildFrame(){
             var b=new Press();
-            float h=style==1?.68f:style==0?.61f:.49f;
-            float w=style==1?1.86f:1.65f;
+            float h=tracked?.68f:style==0?.61f:style==3?.55f:.49f;
+            float w=tracked?1.86f:style==3?1.315f:1.65f;
+            Bodywork(b,h);
             b.Panel(P(0,.34f,0),P(w,.31f,2.43f),tyre,.16f);
             b.Panel(P(0,h,-.04f),P(w,.49f,2.54f),shade,.15f);
             b.Panel(P(0,h+.13f,-.02f),P(w+.05f,.28f,2.49f),coat,.15f,style==2?-.082f:0);
@@ -204,6 +209,7 @@ namespace Regatta
                 b.Panel(P(.44f*s,h,-1.302f),P(.21f,.141f,.118f),laser);
                 b.Rivet(P(.59f*s,h+.049f,-1.314f),-Z,.042f);
                 BuildBack(b,s);
+                Core(b,s,h);
                 Armor(s,h);
             }
             b.Tube(P(-.46f,1.53f,-.73f),P(.46f,1.53f,-.73f),.065f,rail);
@@ -214,12 +220,98 @@ namespace Regatta
             for(int j=-3;j<=3;j++)b.Panel(P(j*.191f,h+.069f,1.354f),P(.106f,.18f,.048f),ink,.013f,0,0,Quaternion.Euler(0,0,-17));
             Part(b,"Rat rod",sprung,O);
         }
+        // Open-wheel racer and twin plow share the existing cockpit and hardpoints.
+        void Bodywork(Press b,float h){
+            if(style==3){
+                // Split front wing and a high, twin-plane spoiler, clear of the rear kit.
+                b.Panel(P(0,.258f,1.214f),P(2.31f,.115f,.306f),ink,.046f,-.14f);
+                b.Panel(P(0,.32f,1.258f),P(2.21f,.062f,.2f),coat,.026f,-.14f);
+                for(int s=-1;s<=1;s+=2){
+                    b.Panel(P(s*1.13f,.31f,1.214f),P(.067f,.285f,.368f),milk,.026f,-.21f);
+                    b.Tube(P(s*.579f,.75f,-1.02f),P(s*.776f,1.447f,-1.5f),.052f,rail);
+                    b.Tube(P(s*.6f,.632f,-1.31f),P(s*.776f,1.447f,-1.5f),.038f,edge);
+                    b.Panel(P(s*1.104f,1.49f,-1.516f),P(.073f,.414f,.533f),coat,.028f,.17f);
+                    b.Panel(P(s*1.145f,1.486f,-1.52f),P(.023f,.32f,.28f),ink,.009f);
+                    b.Digits(no,P(s*1.16f,1.486f,-1.52f),-s*Z,Y,.087f);
+                    b.Tube(P(.71f*s,.55f,.55f),P(s*1.06f,.36f,.86f),.052f,edge);
+                }
+                b.Panel(P(0,1.439f,-1.469f),P(2.166f,.097f,.374f),ink,.039f,.19f);
+                b.Panel(P(0,1.563f,-1.627f),P(2.173f,.078f,.195f),coat,.035f,.25f);
+                b.Panel(P(0,1.586f,-1.697f),P(2.148f,.025f,.04f),milk,.009f);
+            }else if(style==4){
+                // Low outboard plow teeth flank the interchangeable center tool.
+                for(int s=-1;s<=1;s+=2){
+                    var q=Quaternion.Euler(0,-s*17,0);
+                    var o=tool==5?P(1.094f*s,.59f,1.085f):P(1.2f*s,.59f,1.233f);
+                    b.Tube(P(.679f*s,.49f,.53f),o,.118f,ink);
+                    b.Tube(P(.76f*s,.799f,.68f),o+Y*.19f,.069f,honey);
+                    b.Panel(o,P(.841f,.737f,.25f),ink,.063f,.19f,0,q);
+                    b.Panel(o+q*Z*.124f,P(.823f,.63f,.104f),coat,.038f,0,0,q);
+                    b.Panel(o+P(0,-.317f,0)+q*Z*.147f,P(.872f,.18f,.263f),edge,.03f,-.39f,0,q);
+                    b.Panel(o+Y*.345f,P(.878f,.106f,.292f),honey,.031f,0,0,q);
+                    for(int i=-1;i<=1;i++){
+                        b.Panel(o+q*P(i*.226f,.02f,.183f),P(.11f,.413f,.03f),ink,.009f,0,0,q*Quaternion.Euler(0,0,22*s));
+                        b.Rivet(o+q*P(i*.256f,-.304f,.28f),q*Z,.035f);
+                    }
+                    b.Tube(P(.732f*s,h,-.873f),P(.732f*s,1.28f,-.95f),.096f,rail);
+                    b.Disc(P(.732f*s,1.254f,-.95f),Y,.118f,.079f,ink);
+                    b.Disc(P(.732f*s,1.333f,-.95f),Y,.089f,.106f,hot);
+                }
+            }
+        }
+        // Keep the passive hardware on the chassis even after the fenders shear off.
+        void Core(Press b,int s,float h){
+            if(core==0||core==3)return;
+            float top=tracked?1.17f:style==0?.976f:style==3?.946f:1.008f;
+            var p=P((style==3?.83f:1.018f)*s,top,0);
+            b.Panel(P((style==3?.738f:.872f)*s,(top+h)*.5f,0),P(.443f,top-h,.417f),shade,.047f);
+            if(core==1){
+                b.Disc(p-Y*.045f,Y,.244f,.091f,ink,16);
+                b.Ring(p,Y,.249f,.046f,.206f,.102f,honey,16);
+                b.Disc(p+Y*.074f,Y,.182f,.055f,rail,16);
+                b.Rivet(p+Y*.128f,Y,.072f);
+                for(int j=0;j<8;j++){
+                    var q=Quaternion.Euler(0,j*45,0);
+                    b.Panel(p+q*P(0,.101f,.203f),P(.08f,.058f,.131f),honey,.012f,0,0,q);
+                }
+            }else if(core==2){
+                for(int i=-1;i<=1;i++){
+                    var at=p+P(-.05f*s,-.043f+.04f*i,.284f*i);
+                    b.Panel(at,P(.617f,.105f,.307f),ink,.034f,-.22f);
+                    b.Panel(at+Y*.056f,P(.625f,.086f,.311f),alloy,.035f,-.22f);
+                    b.Panel(at+Y*.106f,P(.382f,.032f,.187f),rail,.015f,-.22f);
+                    b.Rivet(at+P(s*.239f,.097f,0),Y,.033f);
+                }
+            }else{
+                b.Panel(p,P(.498f,.136f,.645f),ink,.051f);
+                b.Panel(p+Y*.071f,P(.461f,.075f,.596f),rail,.041f);
+                b.Disc(p+P(0,.11f,-.176f),Y,.077f,.029f,honey);
+                b.Disc(p+P(0,.14f,-.176f),Y,.037f,.008f,ink);
+                b.Tube(p+P(0,.136f,-.117f),p+P(0,.136f,.178f),.032f,honey);
+                b.Tube(p+P(-.096f,.136f,-.056f),p+P(.096f,.136f,-.056f),.023f,honey);
+                for(int i=-1;i<=1;i+=2){
+                    b.Tube(p+P(0,.136f,.182f),p+P(i*.143f,.136f,.08f),.032f,honey);
+                    b.Face(p+P(i*.173f,.15f,.135f),p+P(i*.086f,.15f,.07f),p+P(i*.177f,.15f,.013f),Y,milk);
+                }
+            }
+        }
         void Armor(int s,float h){
             var a=new Press();
-            float x=style==0?.862f:style==1?1.115f:1.012f;
-            float y=style==0?h+.11f:style==1?h+.246f:h+.209f;
-            float w=style==0?.546f:.666f;
-            float z=style==0?.946f:style==1?2.65f:2.927f;
+            if(style==3){
+                // Wing pods and a side radiator leave the wheels exposed.
+                a.Panel(O,P(.545f,.422f,1.158f),ink,.081f,.124f,-.116f);
+                a.Panel(P(0,.123f,0),P(.563f,.341f,1.162f),coat,.093f,.124f,-.116f);
+                a.Panel(P(0,.301f,0),P(.412f,.036f,1.068f),shade,.017f,.124f,-.116f);
+                a.Panel(P(.088f*s,.327f,0),P(.086f,.03f,1.015f),milk,.014f,.124f);
+                a.Panel(P(.286f*s,.021f,-.084f),P(.068f,.23f,.706f),rail,.025f,.124f,0,Quaternion.Euler(0,5*s,0));
+                for(int j=-2;j<=2;j++)a.Panel(P(.319f*s,.02f+.014f*j,-.084f+.117f*j),P(.045f,.19f,.051f),ink,.009f,0,0,Quaternion.Euler(-23,5*s,0));
+                skirts[s<0?0:1]=Part(a,"Side pod",sprung,P(.869f*s,.596f,0));
+                return;
+            }
+            float x=style==0?.862f:style==1?1.115f:style==4?1.163f:1.012f;
+            float y=style==0?h+.11f:tracked?h+.246f:h+.209f;
+            float w=style==0?.546f:style==4?.712f:.666f;
+            float z=style==0?.946f:tracked?2.65f:2.927f;
             float slope=style==2?-.244f:0;
             float taper=style==2?.212f:0;
             a.Panel(O,P(w,.326f,z),ink,.089f,slope,taper);
@@ -232,7 +324,7 @@ namespace Regatta
                 a.Panel(P(0,.224f-.328f*slope,-.328f),P(.445f,.035f,.528f),ink,.035f,slope);
                 a.Digits(no,P(0,.253f-.328f*slope,-.328f),-X,Z+slope*Y,.128f);
                 for(int j=0;j<3;j++)
-                    a.Panel(P(0,.234f+(.32f+j*.19f)*slope,.32f+j*.19f),P(.56f,.032f,.104f),j==0?ink:milk,.008f,slope,0,Quaternion.Euler(0,16*s,0));
+                    a.Panel(P(0,.234f+(.32f+j*.19f)*slope,.32f+j*.19f),P(.56f,.032f,.104f),j==0?ink:style==4?honey:milk,.008f,slope,0,Quaternion.Euler(0,16*s,0));
                 for(int j=0;j<4;j++){
                     float k=-.736f-j*.132f;
                     a.Panel(P(0,.23f+slope*k,k),P(.389f,.047f,.073f),ink,.022f,slope);
@@ -260,13 +352,41 @@ namespace Regatta
                 for(int j=-1;j<=1;j++)b.Panel(o+P(0,.144f*j,0),P(.626f,.074f,.493f),ice,.016f);
                 b.Panel(o+Y*.278f,P(.514f,.077f,.408f),edge,.03f);
                 b.Rivet(o+Y*.317f,Y,.082f);
-            }else{
+            }else if(kit==2){
                 b.Tube(o-Y*.237f,o+Y*.373f,.124f,rail);
                 for(int j=0;j<4;j++){
                     b.Disc(o+Y*(j*.117f-.094f),Y,.172f,.085f,C(0xd14cff));
                     b.Disc(o+Y*(j*.117f-.133f),Y,.195f,.041f,edge);
                 }
                 b.Ball(o+Y*.418f,Vector3.one*.178f,new Color(1.19f,.632f,1.5f));
+            }else if(kit==3){
+                // Concentric driver cones with a bright compression coil.
+                b.Panel(o,P(.576f,.603f,.443f),ink,.069f);
+                b.Panel(o+Y*.25f,P(.605f,.11f,.391f),coat,.032f);
+                b.Ring(o,-Z,.293f,.203f,.26f,.3f,alloy,16);
+                b.Ring(o,-Z,.26f,.3f,.203f,.316f,coral,16);
+                b.Ring(o,-Z,.203f,.316f,.104f,.237f,ink,16);
+                b.Disc(o-Z*.23f,-Z,.111f,.063f,coral);
+                for(int j=-1;j<=1;j++)b.Panel(o+P(.129f*j,.304f,0),P(.065f,.022f,.276f),ink,.009f);
+            }else if(kit==4){
+                // Three swept velocity stacks, alternating intake rings.
+                b.Panel(o,P(.541f,.29f,.432f),ink,.058f);
+                for(int j=-1;j<=1;j++){
+                    var a0=o+X*(.161f*j);
+                    var axis=P(0,.72f,-.69f).normalized;
+                    float reach=.39f-.066f*Abs(j);
+                    b.Disc(a0,axis,.071f,reach,edge);
+                    b.Disc(a0+axis*(reach-.16f),axis,.081f,.097f,honey);
+                    b.Disc(a0+axis*reach,axis,.079f,.04f,rail);
+                    b.Disc(a0+axis*(reach+.04f),axis,.055f,.014f,laser);
+                }
+            }else{
+                b.Panel(o,P(.58f,.498f,.478f),ink,.063f);
+                b.Panel(o+Y*.02f,P(.588f,.44f,.514f),green,.053f);
+                b.Panel(o+Y*.257f,P(.544f,.069f,.48f),edge,.023f);
+                b.Panel(o+P(0,.291f,0),P(.332f,.019f,.076f),green,.008f);
+                b.Panel(o+P(0,.296f,0),P(.076f,.018f,.313f),green,.008f);
+                Plus(b,o-Z*.264f,.148f,milk);
             }
             if(s<0)return;
             var a=new Press();
@@ -276,15 +396,35 @@ namespace Regatta
                     a.Ring(at,-Z,.184f,.21f,.093f,.92f,ice);
                     a.Ring(at,-Z,.093f,.92f,0,1.44f,milk);
                 }else if(kit==1)a.Ball(at+Y*.424f,P(.085f,.12f,.085f),ice);
-                else a.Ball(at+Y*.42f,P(.23f,.23f,.23f),ice);
+                else if(kit==2)a.Ball(at+Y*.42f,P(.23f,.23f,.23f),ice);
+                else if(kit==3){
+                    for(int i=0;i<2;i++){
+                        float z=.346f+i*.191f,r=.217f+i*.103f;
+                        a.Ring(at,-Z,r,z,r+.038f,z+.026f,i==0?milk:coral,16);
+                        a.Ring(at,-Z,r+.038f,z+.026f,r-.023f,z+.04f,coral,16);
+                    }
+                }else if(kit==4){
+                    var axis=P(0,.72f,-.69f).normalized;
+                    for(int j=-1;j<=1;j++){
+                        var tip=at+X*(.161f*j)+axis*(.44f-.066f*Abs(j));
+                        a.Ring(tip,axis,.063f,0,0,.338f,hot,8);
+                    }
+                }else{
+                    Plus(a,at+Y*.521f-Z*.26f,.15f,lime);
+                    Plus(a,at+P(.279f*k,.313f,-.269f),.082f,lime);
+                }
             }
-            flare=Part(a,"Overdrive",sprung,O);
+            flare=Part(a,"Live utility",sprung,O);
+        }
+        static void Plus(Press a,Vector3 p,float size,Color color){
+            a.Panel(p,P(size*2,size*.66f,.038f),color,.011f);
+            a.Panel(p-Z*.003f,P(size*.66f,size*2,.038f),color,.011f);
         }
         void BuildDrive(Transform root){
-            float r=style==0?.462f:style==1?.403f:.333f;
-            float width=style==0?.502f:style==1?.449f:.406f;
-            float x=style==0?.925f:style==1?1.1f:.991f;
-            float z=style==0?.842f:style==1?.97f:.864f;
+            float r=wheelRadius;
+            float width=style==0?.502f:style==1?.449f:style==4?.507f:style==3?.429f:.406f;
+            float x=style==0?.925f:style==1?1.1f:style==4?1.154f:style==3?1.049f:.991f;
+            float z=style==0?.842f:tracked?.97f:style==3?.93f:.864f;
             var t=new Press();float w=width*.5f;
             t.Tube(-X*w,X*w,r*.88f,tyre,20);
             for(int s=-1;s<=1;s+=2){
@@ -300,7 +440,16 @@ namespace Regatta
                     t.Panel(d*(w+.024f)+q*Y*(r*.41f),P(.044f,r*.346f,r*.146f),rail,.012f,0,0,q);
                     t.Disc(d*(w+.046f)+q*Y*(r*.422f),d,r*.054f,.015f,honey,6);
                 }
-                if(style==1)continue;
+                if(core==3){
+                    t.Ring(O,d,r*.64f,w+.055f,r*.49f,w+.086f,ice,20);
+                    t.Disc(d*(w+.087f),d,r*.21f,.039f,ice,8);
+                    t.Rivet(d*(w+.129f),d,r*.106f);
+                }
+                if(style==3){
+                    t.Ring(O,d,r*.836f,w+.002f,r*.763f,w+.012f,honey,20);
+                    continue;
+                }
+                if(tracked)continue;
                 for(int i=0;i<16;i++){
                     var q=Quaternion.AngleAxis(i*22.5f+s*3,X);
                     t.Panel(d*(w*.485f)+q*Y*r*.923f,P(w*1.03f,r*.152f,r*.221f),lug,.015f,0,0,q*Quaternion.Euler(0,s*16,0));
@@ -312,7 +461,7 @@ namespace Regatta
                 int s=(j&1)==0?-1:1;
                 wheels[j]=Fit(wheel,"Drive",root,P(x*s,r,z*(j<2?1:-1)));
             }
-            if(style!=1)return;
+            if(!tracked)return;
             for(int s=-1;s<=1;s+=2){
                 var o=P(x*s,r,0);
                 track.Panel(o,P(width,r*1.68f,z*2),tyre);
@@ -377,7 +526,7 @@ namespace Regatta
                 }
                 a.Tube(P(-.731f,0,.128f),P(.731f,0,.128f),.093f,rail);
                 arm=Part(a,"Twin shovel",sprung,P(0,.721f,1.16f));
-            }else{
+            }else if(tool==3){
                 b.Tube(P(0,.81f,.74f),P(0,.81f,1.425f),.273f,rail,16);
                 b.Disc(P(0,.81f,1.314f),Z,.324f,.124f,honey,16);
                 var glove=RegattaArt.Make("weapon0",sprung,solid);
@@ -387,8 +536,134 @@ namespace Regatta
                 Vector3 Coil(float t)=>P(Cos(t*7*tau)*.163f,Sin(t*7*tau)*.163f,t);
                 for(int i=0;i<56;i++)c.Tube(Coil(i/56f),Coil((i+1)/56f),.036f,honey,5);
                 piston=Part(c,"Spring",sprung,P(0,.81f,1.414f));
-            }
+            }else if(tool==4)Auger(b);
+            else if(tool==5)Rotor(b);
+            else if(tool==6)Magnet(b);
+            else Breaker(b);
             Part(b,"Hardpoint",sprung,O);
+        }
+        // A tapered helical flight uses two cutting edges on a solid center shaft.
+        void Auger(Press b){
+            var mount=P(0,.796f,1.196f);
+            b.Tube(mount-Z*.267f,mount+Z*.243f,.313f,rail,16);
+            b.Disc(mount+Z*.152f,Z,.369f,.104f,honey,16);
+            b.Disc(mount+Z*.256f,Z,.289f,.035f,ink,16);
+            for(int s=-1;s<=1;s+=2){
+                b.Panel(mount+P(.401f*s,-.045f,.023f),P(.131f,.284f,.427f),ink,.046f);
+                b.Rivet(mount+P(.401f*s,-.045f,.236f),Z,.05f);
+            }
+            var a=new Press();
+            a.Tube(-Z*.942f,Z*.073f,.211f,alloy,16);
+            a.Disc(O,Z,.394f,.167f,ink,16);
+            a.Disc(Z*.055f,Z,.418f,.09f,coat,16);
+            a.Ring(O,Z,.297f,.151f,.08f,1.434f,rail,20);
+            a.Ring(O,Z,.11f,1.33f,0,1.65f,edge,12);
+            for(int pass=0;pass<2;pass++){
+                const int n=48;
+                Vector3 Flight(int i,float span,float offset){
+                    float u=i/(float)n,angle=pass*PI+u*tau*2.24f;
+                    var normal=P(Cos(angle),Sin(angle),0);
+                    return normal*((.307f+span*.186f)*(1-.795f*u))+Z*(.198f+1.222f*u+offset*(1-.46f*u));
+                }
+                for(int i=0;i<n;i++){
+                    var l=Flight(i,1,0);var r=Flight(i+1,1,0);
+                    var hint=(l+r)*.5f;hint.z=0;
+                    a.Face(l,r,Flight(i+1,0,.122f),Z,pass==0?honey:edge,Flight(i,0,.122f));
+                    a.Face(l,r,Flight(i+1,0,-.082f),-Z,pass==0?rust:alloy,Flight(i,0,-.082f));
+                    a.Face(l,r,Flight(i+1,1,.031f),hint,milk,Flight(i,1,.031f));
+                }
+            }
+            arm=Part(a,"Twin flute drill",sprung,mount+Z*.324f);
+        }
+        void Rotor(Press b){
+            // Four side bearings support a continuous ring. Mount it below
+            // the suspension so the cutting teeth stay parallel to the floor.
+            float radius=style==0?1:style==2||style==4?1.19f:1.106f;
+            for(int j=0;j<4;j++){
+                var q=Quaternion.Euler(0,j*90f,0);
+                b.Panel(q*P(0,.477f,1.302f*radius),P(.376f,.192f,1.087f*radius),rail,.047f,0,0,q);
+                b.Panel(q*P(0,.58f,1.49f*radius),P(.219f,.081f,.526f),coat,.035f,0,0,q);
+                b.Disc(q*P(0,.408f,1.72f*radius),Y,.173f,.252f,ink);
+                b.Rivet(q*P(0,.66f,1.72f*radius),Y,.077f);
+            }
+            var a=new Press();
+            a.Ring(O,Y,1.918f,-.096f,1.918f,.069f,rail,48);
+            a.Ring(O,Y,1.918f,.069f,1.871f,.125f,edge,48);
+            a.Ring(O,Y,1.871f,.125f,1.747f,.125f,ink,48);
+            a.Ring(O,Y,1.747f,.125f,1.747f,-.096f,alloy,48);
+            a.Ring(O,-Y,1.918f,.096f,1.747f,.096f,shade,48);
+            for(int j=0;j<12;j++){
+                var q=Quaternion.Euler(0,j*30,0);
+                a.Panel(q*P(0,.137f,1.81f),P(.331f,.045f,.096f),j%3==0?milk:honey,.016f,0,0,q);
+                if(j%3!=0)continue;
+                a.Panel(q*P(0,0,1.977f),P(.565f,.374f,.462f),ink,.082f,0,0,q);
+                a.Panel(q*P(0,.026f,2.005f),P(.601f,.362f,.361f),coat,.079f,0,0,q);
+                a.Panel(q*P(.279f,.03f,2.046f),P(.166f,.421f,.427f),edge,.041f,0,0,q*Quaternion.Euler(0,-15,0));
+                a.Rivet(q*P(-.064f,.206f,2.028f),Y,.095f);
+                a.Ring(q*P(.015f,0,2.143f),q*Z,.144f,0,0,.31f,milk,8);
+            }
+            arm=Part(a,"Perimeter rotor",sprung.parent,Y*.503f);
+            arm.localScale=P(radius,1,radius);
+        }
+        void Magnet(Press b){
+            var o=P(0,.837f,1.178f);
+            b.Tube(o-Z*.32f,o+Z*.58f,.187f,rail,12);
+            b.Disc(o+Z*.148f,Z,.252f,.162f,honey);
+            var a=new Press();var arc=new Press();
+            // The U sits flat so the polarity reads from the arena camera.
+            for(int i=0;i<12;i++){
+                float angle=(i+.5f)*15;
+                var q=Quaternion.Euler(0,angle,0);
+                a.Panel(q*X*.576f,P(.33f,.39f,.248f),red,.046f,0,0,q);
+            }
+            for(int s=-1;s<=1;s+=2){
+                var pole=X*(s*.576f);
+                var color=s==-1?laser:ice;
+                a.Panel(pole+Z*.368f,P(.332f,.391f,.907f),red,.04f);
+                for(int j=0;j<4;j++)
+                    a.Panel(pole+Z*(.051f+.116f*j),P(.412f,.463f,.079f),j%2==0?rail:honey,.03f);
+                a.Panel(pole+Z*.697f,P(.389f,.42f,.191f),ink,.041f);
+                a.Panel(pole+Z*.876f,P(.414f,.459f,.24f),milk,.041f);
+                a.Panel(pole+Z*.997f,P(.357f,.378f,.063f),color,.017f);
+                a.Panel(pole+P(0,.231f,.889f),P(.221f,.023f,.061f),ink,.009f);
+                if(s<0)a.Panel(pole+P(0,.235f,.889f),P(.053f,.023f,.161f),ink,.009f);
+                arc.Ball(pole+Z*1.03f,Vector3.one*.19f,color);
+                var last=pole+Z*1.032f;
+                for(int j=1;j<=5;j++){
+                    var next=P(s*(5-j)*.113f,.046f*Sin(j*4),1.207f+.14f*Sin(j*5));
+                    arc.Tube(last,next,.037f,color,6);last=next;
+                }
+            }
+            arm=Part(a,"Twin poles",sprung,o+Z*.655f);
+            piston=Part(arc,"Magnetic arc",arm,O);
+        }
+        void Breaker(Press b){
+            b.Panel(P(0,.677f,1.26f),P(1.699f,.35f,.482f),rail,.08f);
+            for(int s=-1;s<=1;s+=2){
+                var o=P(s*.734f,.777f,1.294f);
+                b.Disc(o-Y*.217f,Y,.241f,.446f,ink);
+                b.Rivet(o+Y*.231f,Y,.115f);
+                b.Tube(o-P(.117f*s,.076f,.661f),o,.123f,honey);
+                var a=new Press();
+                var q=Quaternion.Euler(0,s*14,0);
+                a.Panel(P(s*.126f,0,.541f),P(.375f,.394f,1.157f),ink,.072f,0,0,q);
+                a.Panel(P(s*.128f,.035f,.549f),P(.273f,.426f,1.085f),coat,.055f,0,0,q);
+                a.Tube(P(s*.239f,.072f,.154f),P(s*.42f,.072f,.848f),.096f,honey);
+                a.Tube(P(s*.42f,.072f,.848f),P(s*.43f,.072f,1.09f),.068f,edge);
+                q=Quaternion.Euler(0,s*-33,0);
+                a.Panel(P(s*.109f,0,1.274f),P(.442f,.507f,.974f),rail,.074f,0,-.24f,q);
+                a.Panel(P(s*.114f,.249f,1.28f),P(.368f,.071f,.87f),honey,.03f,0,-.24f,q);
+                for(int i=0;i<3;i++){
+                    float z=.973f+.192f*i;
+                    var t=P((.119f-.126f*i)*s,0,z);
+                    a.Ring(t,-s*X,.155f,0,0,.245f,edge,6);
+                    a.Panel(P((.261f-.103f*i)*s,.29f,z+.049f),P(.361f,.021f,.081f),ink,.008f,0,0,q);
+                }
+                a.Rivet(P(s*.24f,.309f,1.04f),Y,.062f);
+                a.Ring(P(-.052f*s,0,1.529f),q*Z,.199f,0,0,.391f,milk,6);
+                var jaw=Part(a,"Hydraulic pincer",sprung,o);
+                if(s<0)arm=jaw;else piston=jaw;
+            }
         }
         public void Pose(float dt,float speed,float steer,float strike,float hurt,float hp,bool active,bool ko){
             dt=Clamp(dt,0,.1f);clock+=dt;
@@ -401,8 +676,8 @@ namespace Regatta
             stagger=Lerp(stagger,hit,k);
             boost=Lerp(boost,active?1:0,k);
             recoil=Max(0,recoil-7*dt)+Max(0,strike-prevStrike);prevStrike=strike;
-            rotation=Repeat(rotation+speed*Rad2Deg*dt/(style==0?.462f:style==1?.403f:.333f),360);
-            for(int j=0;j<4;j++)wheels[j].localRotation=Quaternion.Euler(rotation,style!=1&&j<2?lean*19:0,0);
+            rotation=Repeat(rotation+speed*Rad2Deg*dt/wheelRadius,360);
+            for(int j=0;j<4;j++)wheels[j].localRotation=Quaternion.Euler(rotation,!tracked&&j<2?lean*19:0,0);
             float bob=.022f*Sin(t*4.8f)+.024f*Sin(t*35)*v;
             sprung.localPosition=P(0,bob*.66f-.068f*stagger-.098f*wreck,-.117f*recoil);
             sprung.localRotation=Quaternion.Euler(-load*7-4*recoil+6*stagger+5*wreck,0,lean*(2+v*4)+stagger*9*Sin(t*37)+wreck*8);
@@ -422,15 +697,39 @@ namespace Regatta
                 arm.localScale=P(1,1,1+.28f*strike);
             }
             else if(tool==2)arm.localRotation=Quaternion.Euler(21-74*strike,0,0);
-            else{
+            else if(tool==3){
                 float z=1.898f+1.817f*strike;
                 arm.localPosition=P(0,.81f,z);arm.localRotation=Quaternion.Euler(0,-19,-32*strike);
                 arm.localScale=Vector3.one*(1.192f+.17f*strike);
                 piston.localScale=P(1,1,z-1.414f);
+            }else if(tool==4){
+                spin=Repeat(spin+dt*(182+1351*strike)*(1-wreck),360);
+                arm.localRotation=Quaternion.Euler(0,0,-spin);
+                arm.localPosition=P(0,.796f,1.52f+.775f*strike);
+            }else if(tool==5){
+                spin=Repeat(spin+dt*(68+695*strike+36*v)*(1-wreck),360);
+                arm.localRotation=Quaternion.Euler(0,spin,0);
+                arm.localPosition=Y*(.503f+.072f*strike);
+            }else if(tool==6){
+                arm.localPosition=P(0,.837f+.103f*strike,1.833f+.281f*strike);
+                arm.localRotation=Quaternion.Euler(-strike*12,0,0);
+                bool arc=strike>.21f&&!ko;
+                if(piston.gameObject.activeSelf!=arc)piston.gameObject.SetActive(arc);
+                if(arc)piston.localScale=P(1,1+.48f*Sin(73*t),1+.052f*Sin(127*t));
+            }else{
+                float open=Lerp(16,-13,SmoothStep(0,1,strike));
+                arm.localRotation=Quaternion.Euler(0,-open,0);
+                piston.localRotation=Quaternion.Euler(0,open,0);
             }
             bool lit=boost>.055f&&!ko;
             if(flare.gameObject.activeSelf!=lit)flare.gameObject.SetActive(lit);
             if(lit&&kit==0){float stretch=boost*(.19f+.12f*Sin(t*36));flare.localScale=P(1,1,1+stretch);flare.localPosition=Z*1.33f*stretch;}
+            if(lit&&kit==3){
+                float wave=Repeat(t*5,1);
+                flare.localScale=P(1+.23f*wave,1+.21f*wave,1);
+                flare.localPosition=P(0,-.94f*.21f*wave,-.328f*wave);
+            }else if(lit&&kit==4)flare.localPosition=P(0,.032f,-.032f)*Sin(t*31);
+            else if(lit&&kit==5)flare.localPosition=Y*(.055f+.16f*Repeat(t*2,1));
             float light=Max(hit*.99f,wreck);
             if(light!=flash||light>0){
                 flash=light;

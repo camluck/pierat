@@ -10,7 +10,7 @@ namespace Regatta
     // Built-in rendering reuses the painted pilot materials from the harbor.
     public sealed partial class RivetDirector : MonoBehaviour
     {
-        internal enum Scene {Garage, Count, Fight, Refit, Verdict, Paused, Guide}
+        internal enum Scene {Garage, Count, Fight, Refit, Verdict, Paused, Guide, Parts, Collection}
         internal Scene page;
         Scene beforePause, beforeGuide;
         internal readonly RivetFight sim = new RivetFight();
@@ -33,7 +33,7 @@ namespace Regatta
         RivetFX fx;
         readonly Transform[] bodies=new Transform[2];
         readonly RivetBotArt[] art=new RivetBotArt[2];
-        bool Inspect=>page==Scene.Garage||page==Scene.Guide&&beforeGuide==Scene.Garage;
+        bool Inspect=>Browsing||page==Scene.Collection||page==Scene.Garage||page==Scene.Guide&&beforeGuide==Scene.Garage;
         internal bool IsChampion=>wins[0]>=3||wins[1]>=3;
         internal int Winner=>sim.winner;
         internal int player=>local?editing:0;
@@ -44,10 +44,12 @@ namespace Regatta
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void PieRat_UnlockOnKey();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern int Rivet_ReadButtons();
 #endif
         void Awake(){
             test=Array.IndexOf(Environment.GetCommandLineArgs(),"-rivet-test")>=0;
             muted=test||Array.IndexOf((Application.absoluteURL??"").Split('?','&','#'),"mute=1")>=0;
+            ReadBook();
             AudioListener.pause=muted;
             QualitySettings.vSyncCount=1;
             Application.targetFrameRate=-1;
@@ -96,22 +98,23 @@ namespace Regatta
             bowl?.Dispose();fx?.Dispose();
             if(steel)Destroy(steel);
         }
-        void Rebuild(int i){
+        void Rebuild(int i,Build? display=null){
             art[i]?.Dispose();
             if(bodies[i]){bodies[i].gameObject.SetActive(false);Destroy(bodies[i].gameObject);}
-            var p=parts[i];
+            var p=display??parts[i];
             var t=bodies[i]=new GameObject(Pilots[p.mouse]+" / "+Tools[p.tool]).transform;
             t.SetParent(transform,false);
-            art[i]=new RivetBotArt(t,steel,p.mouse,p.frame,p.tool,p.mod,teams[i],i+1);
+            art[i]=new RivetBotArt(t,steel,p.mouse,p.frame,p.tool,p.mod,teams[i],i+1,p.core);
         }
         void PageTo(Scene next){
-            page=next;age=0;cursorRow=0;hot=-1;
+            page=next;age=0;buttonCount=0;cursorRow=0;hot=-1;
             for(int i=0;i<2;i++)hitQueue[i]=modQueue[i]=false;
             Cursor.visible=next!=Scene.Fight&&next!=Scene.Count;
         }
         internal void NewSeries(){
             round=1;wins[0]=wins[1]=0;editing=0;
             angle=0;shake=freeze=bank=0;wait=0;
+            fromPit=false;preview=shownPreview=-1;
             ClearCalls();fx.Reset();
             sim.Start(parts[0],parts[1]);
             for(int i=0;i<2;i++)Rebuild(i);
@@ -119,6 +122,7 @@ namespace Regatta
         }
         internal void Round(){
             if(IsChampion)return;
+            awards=0;
             fx.Reset();ClearCalls();sim.Start(parts[0],parts[1]);
             for(int i=0;i<2;i++){
                 ghost[i]=1;
@@ -138,13 +142,12 @@ namespace Regatta
         void OnApplicationFocus(bool focused){if(!focused&&!test&&(page==Scene.Fight||page==Scene.Count))Pause();}
         internal void Edit(int row,int step){
             int i=player;
-            int n=row==0?8:row==2?4:3;
-            parts[i].Set(row,(parts[i].Part(row)+n+step)%n);
+            parts[i].Set(row,Cycle(row,parts[i].Part(row),step));
             Rebuild(i);angle=0;fx.Cue(0);
         }
         internal void RollBuild(){
             int i=player;
-            parts[i]=new Build(UnityEngine.Random.Range(0,8),UnityEngine.Random.Range(0,3),UnityEngine.Random.Range(0,4),UnityEngine.Random.Range(0,3));
+            parts[i]=new Build(Roll(0),Roll(1),Roll(2),Roll(3),Roll(4));
             angle=0;Rebuild(i);fx.Cue(1);
         }
         internal void NextPilot(){
@@ -154,6 +157,7 @@ namespace Regatta
         internal void Finish(){
             if(page!=Scene.Fight||!sim.done)return;
             if(Winner<2)wins[Winner]++;
+            Earn();
             for(int i=0;i<2;i++){
                 var a=sim.rigs[i];
                 if(a.hp<=0)fx.Hit(a.point+Vector3.up*.6f,World(-a.nose),teams[i],1,3);
@@ -167,25 +171,28 @@ namespace Regatta
             if(IsChampion){Replay();return;}
             editing=0;PageTo(Scene.Refit);
         }
-        internal void Refit(int choice){
+        internal void Refit(int choice,int part=-1){
             // One counter-pick per corner. Holding a winning build is valid.
             int id=player;
-            if(choice>0)parts[id].Set(choice,NextPart(choice,id));
-            
+            if(choice>0){
+                int pick=part<0?Cycle(choice,parts[id].Part(choice),1):part;
+                if(!Owned(choice,pick))return;
+                parts[id].Set(choice,pick);
+            }
             if(local&&editing==0){editing=1;PageTo(Scene.Refit);return;}
             if(!local){
-                int row=1+round%3;
-                parts[1].Set(row,NextPart(row,1));
+                int row=1+round%4;
+                parts[1].Set(row,Roll(row,parts[1].Part(row)));
             }
             editing=0;round++;Round();
         }
-        int NextPart(int row,int i)=>(parts[i].Part(row)+1)%(row==2?4:3);
         void Impact(int victim,Vector3 p,Vector3 n,float force,int kind,int damage){
             fx.Hit(p,n,teams[victim],force,kind);
             if(kind==6)return;
             shake=Max(shake,force*(kind==4?.3f:.72f));
             if(damage>0){freeze=Max(freeze,Min(.067f,force*.065f));Call(p,damage,kind,victim);}
         }
+        int mouseEdges;
         static bool Held(KeyCode k)=>Input.GetKey(k);
         static bool Tap(KeyCode k)=>Input.GetKeyDown(k);
         Stick Read(int i,bool edges){
@@ -195,8 +202,8 @@ namespace Regatta
                 new Vector2(Axis(KeyCode.RightArrow,KeyCode.LeftArrow),Axis(KeyCode.UpArrow,KeyCode.DownArrow));
             bool attack=one?Held(KeyCode.Space)||Input.GetMouseButton(0):Held(KeyCode.K);
             if(edges){
-                hitQueue[i]|=one?Tap(KeyCode.Space)||Input.GetMouseButtonDown(0):Tap(KeyCode.K);
-                modQueue[i]|=one?Tap(KeyCode.LeftShift)||Input.GetMouseButtonDown(1):Tap(KeyCode.L);
+                hitQueue[i]|=one?Tap(KeyCode.Space)||(mouseEdges&1)!=0:Tap(KeyCode.K);
+                modQueue[i]|=one?Tap(KeyCode.LeftShift)||Tap(KeyCode.RightShift)||(mouseEdges&2)!=0:Tap(KeyCode.L);
             }
             var result=new Stick(move,attack||hitQueue[i],modQueue[i]);
             if(!edges)hitQueue[i]=modQueue[i]=false;
@@ -206,7 +213,11 @@ namespace Regatta
             age+=dt;if(page!=Scene.Paused&&page!=Scene.Guide)elapsed+=dt;
             if(page==Scene.Count){
                 int last=CeilToInt(wait/.7f);wait-=dt;
-                if(wait<=0){PageTo(Scene.Fight);fx.Cue(3);}
+                if(wait<=0){
+                    PageTo(Scene.Fight);
+                    if(!test){Read(0,true);if(local)Read(1,true);}
+                    fx.Cue(3);
+                }
                 else if(CeilToInt(wait/.7f)<last)fx.Cue(2);
             }else if(page==Scene.Fight){
                 if(!test){Read(0,true);if(local)Read(1,true);}
@@ -224,6 +235,13 @@ namespace Regatta
         void Update(){
             if(test)return;
             float dt=Min(.1f,Time.unscaledDeltaTime);
+            // Read and drain click edges even in menus. A click on Fight must
+            // never spend the utility or fire as the countdown ends.
+#if UNITY_WEBGL && !UNITY_EDITOR
+            mouseEdges=Rivet_ReadButtons();
+#else
+            mouseEdges=(Input.GetMouseButtonDown(0)?1:0)|(Input.GetMouseButtonDown(1)?2:0);
+#endif
             if(!muted&&!music.isPlaying&&Input.anyKeyDown)PlayMusic();
             if(Tap(KeyCode.M)){
                 muted=!muted;AudioListener.pause=muted;
@@ -232,6 +250,8 @@ namespace Regatta
             if(Tap(KeyCode.T)){track=(track+1)%3;PlayMusic();}
             if(Tap(KeyCode.Escape)||Tap(KeyCode.P)){
                 if(page==Scene.Guide)PageTo(beforeGuide);
+                else if(Browsing)BackToBuild();
+                else if(page==Scene.Collection)PageTo(Scene.Garage);
                 else if(page==Scene.Garage&&editing==1)editing=0;
                 else Pause();
             }else if(page!=Scene.Fight&&page!=Scene.Count)MenuInput();
@@ -244,7 +264,7 @@ namespace Regatta
             bool explosion=page==Scene.Verdict&&age<1.02f;
             float rate=page==Scene.Fight&&freeze>0?.06f:explosion?.44f:1;
             if(Inspect){
-                if(!test&&page==Scene.Garage&&mouse.x>586&&mouse.x<1394&&mouse.y>110&&mouse.y<642&&Input.GetMouseButton(0)&&!Input.GetMouseButtonDown(0)){
+                if(!test&&(page==Scene.Garage||Browsing)&&mouse.x>586&&mouse.x<1394&&mouse.y>110&&mouse.y<642&&Input.GetMouseButton(0)&&!Input.GetMouseButtonDown(0)){
                     angle-=(mouse.x-previous.x)*.38f;
                 }
 
@@ -256,8 +276,8 @@ namespace Regatta
                 }
                 eye.fieldOfView=36;
                 eye.transform.rotation=Quaternion.Euler(17,0,0);
-                var offset=eye.transform.right*(.192f*2*eye.aspect*Tan(18*Deg2Rad)*8.4f);
-                eye.transform.position=new Vector3(.17f,1.28f,-1.15f)-eye.transform.forward*8.4f-offset;
+                var offset=eye.transform.right*(.192f*2*eye.aspect*Tan(18*Deg2Rad)*9.45f);
+                eye.transform.position=new Vector3(.17f,1.12f,-1.15f)-eye.transform.forward*9.45f-offset;
                 focus=new Vector3(0,1,0);lens=24;
             }else{
                 var a=sim.rigs[0];var b=sim.rigs[1];

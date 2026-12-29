@@ -36,6 +36,13 @@ mergeInto(LibraryManager.library, {
       strip.classList.toggle('team', combat === 3);
     }
   },
+  // A complete press and release can fall between Unity frames. Collect
+  // mousedown edges here and keep held attacks on Unity's normal input.
+  Rivet_ReadButtons: function () {
+    var bits = Module['rivetPress'] || 0;
+    Module['rivetPress'] = 0;
+    return bits;
+  },
   PieRat_UnlockOnKey__deps: ['$WEBAudio'],
   PieRat_UnlockOnKey: function () {
     function unlock(event) {
@@ -45,8 +52,18 @@ mergeInto(LibraryManager.library, {
         context.resume().catch(function () {});
       }
     }
+    var surface = document.getElementById('unity-canvas');
+    function press(e) {
+      if (e.button === 0 || e.button === 2)
+        Module['rivetPress'] = (Module['rivetPress'] || 0) | (e.button === 0 ? 1 : 2);
+    }
+    function clear() { Module['rivetPress'] = 0; }
+    if (surface) surface.addEventListener('mousedown', press, true);
+    window.addEventListener('blur', clear);
     window.addEventListener('keydown', unlock, true);
     Module.deinitializers.push(function () {
+      if (surface) surface.removeEventListener('mousedown', press, true);
+      window.removeEventListener('blur', clear);
       window.removeEventListener('keydown', unlock, true);
     });
   }

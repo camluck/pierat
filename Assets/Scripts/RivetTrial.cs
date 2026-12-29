@@ -66,6 +66,77 @@ namespace Regatta
             f.rigs[0].p=new Vector2(-1.5f,0);
             f.rigs[1].p=new Vector2(1.5f,0);
         }
+        static bool Stable(Rig r){
+            // Explicit inequalities also reject NaNs. Check both components of
+            // position and velocity along with the airborne and armor state.
+            float z=Mathf.Abs(r.p.y);
+            bool inLane=z<=10.1f||(Mathf.Abs(r.p.x)<3.01f&&z<=10.1f+r.radius+.25f);
+            return Mathf.Abs(r.p.x)<=16.01f&&inLane&&
+                r.v.sqrMagnitude<10000&&Mathf.Abs(r.vy)<100&&r.height>=0&&r.height<20&&
+                !float.IsNaN(r.yaw)&&!float.IsInfinity(r.yaw)&&r.hp>=0&&r.hp<=MaxHP(r.build);
+        }
+        void Loadouts(){
+            var f=new RivetFight();
+            int count=0;
+            for(int frame=0;frame<Frames.Length;frame++)
+            for(int tool=0;tool<Tools.Length;tool++)
+            for(int mod=0;mod<Mods.Length;mod++)
+            for(int core=0;core<Cores.Length;core++){
+                var b=new Build(count%Pilots.Length,frame,tool,mod,core);
+                var rebuilt=default(Build);
+                for(int slot=0;slot<5;slot++)rebuilt.Set(slot,b.Part(slot));
+                f.Start(b,rebuilt);
+                var a=f.rigs[0];var mirror=f.rigs[1];
+                if(rebuilt.mouse!=b.mouse||rebuilt.frame!=frame||rebuilt.tool!=tool||
+                    rebuilt.mod!=mod||rebuilt.core!=core||a.hp!=MaxHP(b)||mirror.hp!=a.hp||
+                    a.hp<=0||a.life!=1||mirror.life!=1||!(TopSpeed(b)>0)||!(ToolDelay(b)>0)||
+                    !(Power(b)>0)||!(Reach[tool]>0)||!(Cooldown[mod]>0)){
+                    Check($"Invalid stats for {frame}/{tool}/{mod}/{core}",false);return;
+                }
+                f.Tick(dt,new Stick(Vector2.right,true,true),new Stick(Vector2.left,true,true));
+                if(!Stable(a)||!Stable(mirror)){
+                    Check($"Invalid launch for {frame}/{tool}/{mod}/{core}",false);return;
+                }
+                count++;
+            }
+            Check("All 1200 builds start with matching stats and respond to input",count==1200);
+            var stock=new Build(0,0,0,0);
+            var flywheel=new Build(0,0,0,0,1);
+            var plating=new Build(0,0,0,0,2);
+            var bearings=new Build(0,0,0,0,3);
+            Check("Flywheel trades armor for damage",Power(flywheel)>Power(stock)&&MaxHP(flywheel)<MaxHP(stock));
+            Check("Plating trades speed for armor",MaxHP(plating)>MaxHP(stock)&&TopSpeed(plating)<TopSpeed(stock));
+            Check("Bearings trade armor for speed",MaxHP(bearings)<MaxHP(stock)&&TopSpeed(bearings)>TopSpeed(stock));
+            f.Start(stock,plating);f.clock=Duration-.001f;f.Tick(dt,default,default);
+            Check("Full armor is a tie across cores",f.winner==2);
+        }
+        void Sweep(){
+            // Exercise each weapon/utility pairing as the CPU. Rotate the other
+            // slots and use a moving challenger to stress contacts and hazards.
+            var f=new RivetFight();
+            int count=0;
+            for(int t=0;t<Tools.Length;t++)
+            for(int m=0;m<Mods.Length;m++){
+                var cpu=new Build(t%Pilots.Length,count%Frames.Length,t,m,(t+m)%Cores.Length);
+                var challenger=new Build(2,(count+2)%Frames.Length,(t+3)%Tools.Length,
+                    (m+1)%Mods.Length,(count+1)%Cores.Length);
+                f.Start(challenger,cpu);
+                var a=f.rigs[0];var b=f.rigs[1];
+                for(int i=0;i<5460&&!f.done;i++){
+                    var path=b.p-a.p;
+                    f.Tick(dt,new Stick(path.normalized,path.sqrMagnitude<20,i%97==0),f.Robot(1+count%2));
+                    if(!Stable(a)||!Stable(b)){
+                        Check($"Unstable collision vs {Tools[t]} and {Mods[m]} at tick {i}",false);
+                        return;
+                    }
+                }
+                if(!f.done||f.winner<0||f.winner>2||string.IsNullOrEmpty(f.reason)){
+                    Check($"Unresolved CPU fight vs {Tools[t]} and {Mods[m]}",false);return;
+                }
+                count++;
+            }
+            Check("48 CPU weapon and utility pairings resolve in bounds",count==48);
+        }
         void Mechanics(){
             var f=new RivetFight();
             var hit=new Stick(Vector2.zero,true);
@@ -73,19 +144,78 @@ namespace Regatta
             for(int i=0;i<Tools.Length;i++){
                 f.Start(new Build(0,0,i,0),default);
                 Close(f);
-                for(int j=0;j<48;j++)f.Tick(dt,hit,default);
-                Check(Tools[i]+" hits once",f.rigs[0].hits==1&&f.rigs[1].hp<Hull[0]);
-                if(i==2)Check("Flipper launches",f.rigs[1].height>1);
+                for(int j=0;j<48;j++)f.Tick(dt,j==0?hit:default,default);
+                Check(Tools[i]+" fires once on a tap",f.rigs[0].weaponHits==1&&f.rigs[1].hp<Hull[0]);
+                if(i==2)Check("Flipper launches",f.rigs[1].height>1&&f.rigs[0].launches==1);
             }
+            f.Start(new Build(0,0,4,0),new Build(1,2,0,0));Close(f);
+            for(int i=0;i<48&&f.rigs[0].weaponHits==0;i++)f.Tick(dt,hit,default);
+            Check("Drill pierces wedge nose",Hull[2]-f.rigs[1].hp==Power(f.rigs[0].build));
+            f.Start(new Build(0,1,5,0),default);Close(f);
+            f.rigs[0].yaw=-90;
+            for(int i=0;i<48;i++)f.Tick(dt,hit,default);
+            Check("Rotor hits directly behind",f.rigs[0].weaponHits==1);
+            f.Start(new Build(0,0,6,0),default);
+            f.rigs[0].p=Vector2.zero;f.rigs[1].p=new Vector2(5.4f,0);
+            for(int i=0;i<22;i++)f.Tick(dt,hit,default);
+            Check("Magnet pulls from range",f.rigs[1].v.x<0&&f.rigs[1].p.x<5.4f);
+            for(int i=0;i<25;i++)f.Tick(dt,default,default);
+            Check("Magnet catch denies free ram damage",f.rigs[0].life==1&&f.rigs[1].rams==0);
+            float Knockback(int core){
+                f.Start(new Build(0,0,7,0),new Build(0,0,0,0,core));Close(f);
+                for(int i=0;i<48&&f.rigs[0].weaponHits==0;i++)f.Tick(dt,hit,default);
+                return f.rigs[1].v.x;
+            }
+            float force=Knockback(0),anchored=Knockback(4);
+            Check("Anchor resists breaker knockback",anchored>0&&anchored<force);
             f.Start(default,new Build(0,0,0,1));Close(f);
             f.Tick(dt,hit,use);
             for(int j=0;j<20;j++)f.Tick(dt,hit,default);
-            Check("Shield blocks",f.rigs[1].shield&&f.rigs[1].hp==Hull[0]);
+            Check("Shield blocks",f.rigs[1].shield&&f.rigs[1].hp==Hull[0]&&
+                f.rigs[1].blocks==1&&f.rigs[0].weaponHits==0);
             f.Start(new Build(0,0,0,2),default);Close(f);f.Tick(dt,use,default);
             Check("EMP disables drive",f.rigs[1].stun>.8f);
+            for(int side=0;side<2;side++){
+                f.Start(new Build(0,0,0,side==0?1:2),new Build(0,0,0,side==0?2:1));
+                Close(f);f.Tick(dt,use,use);
+                var defender=f.rigs[side];
+                Check("P"+(side+1)+" shield counters same-tick EMP",
+                    defender.shield&&defender.stun<=0&&defender.life==1);
+            }
+            f.Start(default,default);Close(f);
+            f.Tick(dt,new Stick(Vector2.right,false,true),new Stick(Vector2.left,false,true));
+            for(int j=0;j<8;j++)f.Tick(dt,default,default);
+            Check("Mirrored turbo collision is fair",f.rigs[0].hp==f.rigs[1].hp&&f.rigs[0].life<1&&
+                Mathf.Abs(f.rigs[0].v.x+f.rigs[1].v.x)<.01f);
             f.Start(default,default);Close(f);f.Tick(dt,new Stick(Vector2.right,false,true),default);
             for(int j=0;j<10;j++)f.Tick(dt,default,default);
-            Check("Turbo ram",f.rigs[1].hp<Hull[0]&&f.rigs[1].v.x>0);
+            Check("Turbo ram",f.rigs[1].hp<Hull[0]&&f.rigs[1].v.x>0&&f.rigs[0].rams==1);
+            f.Start(new Build(0,0,3,3),default);Close(f);f.Tick(dt,use,default);
+            Check("Repulsor shoves a nearby rival",f.rigs[1].v.x>0&&f.rigs[1].hp<Hull[0]);
+            f.Start(new Build(0,0,0,4),default);
+            f.rigs[0].reload=f.rigs[1].reload=1;
+            for(int j=0;j<40;j++)f.Tick(dt,new Stick(Vector2.right,false,j==0),new Stick(Vector2.left));
+            Check("Overdrive boosts pace and reload",f.rigs[0].v.magnitude>f.rigs[1].v.magnitude&&
+                f.rigs[0].reload<f.rigs[1].reload);
+            var repair=new Build(0,3,0,5,2);
+            f.Start(repair,default);f.Tick(dt,use,default);
+            Check("Repair stays ready at full armor",f.rigs[0].utilities==0&&f.rigs[0].cool<=0);
+            f.rigs[0].hp-=12;f.Tick(dt,use,default);
+            Check("Holding a rejected repair does not spend it later",f.rigs[0].utilities==0);
+            f.Tick(dt,default,default);f.Tick(dt,use,default);
+            Check("Repair respects armor cap",f.rigs[0].hp==MaxHP(repair)&&f.rigs[0].utilities==1);
+            f.rigs[0].hp-=50;f.Tick(dt,default,default);f.Tick(dt,use,default);
+            Check("Repair cannot be spammed",f.rigs[0].hp==MaxHP(repair)-50&&f.rigs[0].utilities==1);
+            f.Start(new Build(0,0,0,1),default);f.rigs[0].cool=.08f;
+            for(int i=0;i<24;i++)f.Tick(dt,i==0?use:default,default);
+            Check("Utility tap just before readiness fires once",f.rigs[0].shield&&f.rigs[0].utilities==1);
+            f.Start(new Build(0,0,0,1),default);f.rigs[0].cool=.5f;
+            for(int i=0;i<72;i++)f.Tick(dt,i==0?use:default,default);
+            Check("Expired tap never fires",f.rigs[0].utilities==0);
+            f.Start(new Build(0,4,0,0),new Build(1,3,0,0));
+            f.rigs[0].p=f.rigs[1].p=Vector2.zero;f.Tick(dt,default,default);
+            Check("Coincident rigs separate",Stable(f.rigs[0])&&Stable(f.rigs[1])&&
+                Vector2.Distance(f.rigs[0].p,f.rigs[1].p)>=f.rigs[0].radius+f.rigs[1].radius-.001f);
             f.Start(default,default);f.rigs[1].p=new Vector2(0,10.5f);
             f.Tick(dt,default,default);
             Check("Pit gate protects the opener",!f.done&&f.rigs[1].p.y<10);
@@ -114,8 +244,19 @@ namespace Regatta
             Application.logMessageReceived+=OnLog;
             yield return null;
             Check("Silent boot",g.muted&&AudioListener.pause&&g.page==RivetDirector.Scene.Garage);
-            Mechanics();
+            Loadouts();Mechanics();Sweep();
+            yield return g.CheckShop(Check,Frame);
             yield return Frame("Garage");
+            var initial=g.parts[0];
+            var showcase=new[]{
+                new Build(1,3,4,4,3),new Build(6,4,5,3,4),
+                new Build(4,2,6,5,2),new Build(7,1,7,0,1)
+            };
+            foreach(var b in showcase){
+                g.parts[0]=b;g.NewSeries();
+                yield return Frame(Tools[b.tool]);
+            }
+            g.parts[0]=initial;g.NewSeries();
             g.local=true;g.NextPilot();
             Check("Local build handoff",g.editing==1&&g.page==RivetDirector.Scene.Garage);
             g.Edit(2,1);g.Edit(1,1);
