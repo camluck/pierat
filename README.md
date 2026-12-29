@@ -1,6 +1,6 @@
 # Pie-Rat · Broadside
 
-**[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · [Start muted](https://camluck.github.io/pierat-play/broadside/?mute=1) · [All five games](https://github.com/camluck/pierat#variant-gallery) · [Original 07](https://camluck.github.io/pierat-play/?v=07)
+**[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · [Start muted](https://camluck.github.io/pierat-play/broadside/?mute=1) · [All five games](#variant-gallery) · [Original 07](https://camluck.github.io/pierat-play/?v=07)
 
 A six-boat, 90-second fight. Smack a rival with a spring glove, toss a pie after the airborne boat and ride the blowhole to set up your next shot.
 
@@ -44,3 +44,72 @@ Based on [Playtest 07](https://github.com/camluck/pierat/tree/archive/pie-rat-07
 - **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
 - **Pie Rat → Build Web** requires Web Build Support. Serve the checked-in player with `python3 -m http.server 8000 --directory docs` and visit [localhost](http://localhost:8000/).
 - To deploy, copy the new `Builds/Web` output into this branch's `docs` and only the [corresponding player directory](https://github.com/camluck/pierat-play/tree/main/broadside). Keep the 07 root build and other game directories intact.
+
+## Variant gallery
+
+Five playable Unity experiments. For a quick comparison, run the opening lane in **07** and **Hot Pie**. When another loaded boat cuts across your bow, decide whether to make the safe delivery or turn and chase.
+
+| Play in browser | What to try | Source |
+| --- | --- | --- |
+| **[Pie-Rat 07](https://camluck.github.io/pierat-play/?v=07)** | The original delivery brawl and racing | [archive/pie-rat-07](https://github.com/camluck/pierat/tree/archive/pie-rat-07) |
+| **[Hot Pie](https://camluck.github.io/pierat-play/hot-pie/)** | Risk your cargo for double points | [combat/hot-pie](https://github.com/camluck/pierat/tree/combat/hot-pie) |
+| **[Broadside](https://camluck.github.io/pierat-play/broadside/)** | Score with every hit | [combat/broadside](https://github.com/camluck/pierat/tree/combat/broadside) |
+| **[VECTOR](https://camluck.github.io/vector-play/?v=01)** | Tune the look of your craft and contest deliveries | [sport/vector](https://github.com/camluck/pierat/tree/sport/vector) |
+| **[VELOCITY](https://camluck.github.io/velocity-play/?v=01)** | Fight for one ball in a two-team water sport | [sport/velocity](https://github.com/camluck/pierat/tree/sport/velocity) |
+
+Each image opens at full size. These are Unity captures. The original frames come from the archived handling tests. The two combat branches use staged encounters in the native player.
+
+## Pie-Rat 07
+
+[Play Pie-Rat 07](https://camluck.github.io/pierat-play/?v=07) · [Unity source](https://github.com/camluck/pierat/tree/archive/pie-rat-07)
+
+**The best place to learn the water.** Collect pies and feed the moving fish. Every pilot can see where you need to go, so a short route can be a terrible idea. Fight to steal a load, ride the rails to escape or take the same boat into a checkpoint race.
+
+| Feed the fish | Grind a rail | Race a friend |
+| --- | --- | --- |
+| ![Six pies delivered at the moving fish](Playtest/Delivery.png) | ![A skiff grinding above the island at speed](Playtest/02-grind.png) | ![Two local players racing toward gates in Tub Trouble](Playtest/Tub.png) |
+| A full rack is worth six. A rival can steal it all in the last stretch. | Enter at speed to refill boost. Jump off at an angle to cut across the course. | Split-screen Circuit puts both pilots in the tub with the tentacles and one enormous duck. |
+
+## Hot Pie
+
+[Play Hot Pie](https://camluck.github.io/pierat-play/hot-pie/) · [Unity source](https://github.com/camluck/pierat/tree/combat/hot-pie)
+
+**The best reason to turn around with a full rack.** Hit another carrier while you have pies aboard. Your whole load is worth double for eight seconds, including anything you steal along the way. A hard counter-hit puts out the flames. Only the fish pays.
+
+| Pick a fight | Take the shortcut | Cash out |
+| --- | --- | --- |
+| ![A Haymaker connects and four pies catch fire](Gallery/HotPie-Clash.png) | ![The pilot clears a swirl with five pies burning](Gallery/HotPie-Air.png) | ![The crowned fish dives and the score rises to ten](Gallery/HotPie-Served.png) |
+| Four pies light up for eight seconds. That load is now worth eight. | Grab one more on the way. The clock keeps ticking. | Five pies earn ten points. A second later, a counter-hit could have cost half the haul. |
+
+## Broadside
+
+[Play Broadside](https://camluck.github.io/pierat-play/broadside/) · [Unity source](https://github.com/camluck/pierat/tree/combat/broadside)
+
+**The best place for a grudge match.** Six boats, 90 seconds. Every point of hull damage scores. Pies become throwable ammunition, and the center of the arena periodically erupts. The skiffs bend, recoil and snap back into shape as the punches land.
+
+| Wind up | Follow through | Ride the eruption |
+| --- | --- | --- |
+| ![The spring glove launches another skiff for 20 points](Gallery/Broadside-Glove.png) | ![A thrown pie connects for a two-hit chain](Gallery/Broadside-Splat.png) | ![Two skiffs rise above the exploding center ring](Gallery/Broadside-Blowhole.png) |
+| The Haymaker sends a rival flying and puts 20 on the board. | Lead the fleeing boat with a pie. It can still dodge once the pie leaves your deck. | Let the current drag you in for an aerial attack, or hop over the blast. |
+
+## VECTOR
+
+[Play VECTOR](https://camluck.github.io/vector-play/?v=01) · [Unity source](https://github.com/camluck/pierat/tree/sport/vector)
+
+**The clearest bridge from delivery brawler to organized sport.** Cargo League trades pies and the fish for energy cells and a moving port. Carry up to six cells, knock a leader's payload loose and take it home in your own colors.
+
+| Build a livery | Read the lane | Switch sports |
+| --- | --- | --- |
+| ![Arctic Rift hydrocraft with a split stripe](Gallery/Vector-Garage.png) | ![Boost swirl, energy cells and the active port marker](Gallery/Vector-Loaded.png) | ![Two teams lined up for an Orb League kickoff](Gallery/Vector-Orb.png) |
+| Pick a hull, paint, stripe and race number. All three hulls share the same handling. | Line up the swirl, collect cells and steer for the active port before it moves. | Orb League puts the whole field in pursuit of one ball. Try the same craft in both modes. |
+
+## VELOCITY
+
+[Play VELOCITY](https://camluck.github.io/velocity-play/?v=01) · [Unity source](https://github.com/camluck/pierat/tree/sport/velocity)
+
+**The easiest match to follow from the sidelines.** Two teams drive one ball toward opposite goals. Kickoffs and saves give everyone a common point of focus. A tie after two minutes sends the match into sudden death.
+
+| Choose your craft | Win the kickoff | Line up the finish |
+| --- | --- | --- |
+| ![Cobalt hydrocraft on a circular showroom platform](Gallery/Velocity-Garage.png) | ![The white orb at midfield under stadium lights](Gallery/Velocity-Orb.png) | ![Boost trail behind a boat closing on the ball near goal](Gallery/Velocity-Contact.png) |
+| Inspect the silhouette on the podium. Team colors take over in the match. | The bright ball stands out against the dark pool. The red goal is straight ahead. | Use the last burst to close the gap. The angle of the bow decides where the ball goes. |
