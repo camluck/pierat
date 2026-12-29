@@ -13,13 +13,43 @@ namespace Regatta
         public static readonly string[] Names={"LIGHTHOUSE","COMPASS","WINDMILL","ANCHOR"};
         public static Vector3 Along(Vector3 centre)=>Vector3.Cross(centre.normalized,Vector3.up);
         public static readonly Vector3 RampScale=new Vector3(1.19f,1.59f,1.28f);
-        public static readonly (Vector3 p,float yaw)[] Ramps=Build();
-        static (Vector3,float)[] Build(){
+        static readonly (Vector3 p,float yaw)[] standard=Build(0),neon=Build(2),cinder=Build(3);
+        static readonly Vector3[] mainAxis=Axes(standard),neonAxis=Axes(neon),cinderAxis=Axes(cinder);
+        static Vector3[] Axes((Vector3 p,float yaw)[] ramps)=>System.Array.ConvertAll(ramps,r=>Dir(r.yaw));
+        public static (Vector3 p,float yaw)[] For(int map)=>map==2?neon:map==3?cinder:standard;
+        public static (Vector3 p,float yaw)[] Ramps=>For(Theme);
+        public static Vector3[] Directions=>Theme==2?neonAxis:Theme==3?cinderAxis:mainAxis;
+        static (Vector3,float)[] Build(int map){
             var list=new List<(Vector3,float)>();
             void Kicker(float x,float z,float dx,float dz){
                 list.Add((V(x,z),Atan2(dx,dz)*Rad2Deg));
             }
             foreach(int i in new[]{-1,1}){
+                if(map==2){
+                    // Launch down the chicane, or jump across a pursuer's bow.
+                    Kicker(28*i,-54*i,-.25f*i,i);
+                    Kicker(-71*i,-22*i,i,.27f*i);
+                    Kicker(89*i,18*i,-.2f*i,i);
+                    foreach(int j in new[]{-1,1}){
+                        Kicker(53*i,113*j,i,.74f*j);
+                        Kicker(112*i,76*j,.78f*i,-j);
+                        Kicker(174*i,32*j,-.39f*i,j);
+                    }
+                    continue;
+                }
+                if(map==3){
+                    // Four launches over the centre blowhole. Four tangent
+                    // jumps carry a flanking player behind the lava chimneys.
+                    Kicker(0,35*i,0,-i);
+                    Kicker(35*i,0,-i,0);
+                    foreach(int j in new[]{-1,1}){
+                        Kicker(53*i,168*j,i,-.49f*j);
+                        Kicker(171*i,56*j,-.54f*i,j);
+                        Kicker(101*i,50*j,.71f*i,j);
+                        Kicker(74*i,104*j,-i,.5f*j);
+                    }
+                    continue;
+                }
                 // Head-on jump duels, or follow the outside of the skull/port.
                 Kicker(27*i,-48*i,0,i);
                 Kicker(98*i,-27*i,-.31f*i,i);
@@ -47,7 +77,7 @@ namespace Regatta
         readonly Vector3[] priorBow=new Vector3[8];
         readonly float[] railUntil=new float[8];
         readonly float[] launchReady=new float[8];
-        readonly Vector3[] rampDir=System.Array.ConvertAll(SeaLanes.Ramps,r=>Dir(r.yaw));
+        Vector3[] rampDir=>SeaLanes.Directions;
         internal float LinkTime(int id)=>Max(0,railUntil[id]-time);
         internal readonly int[] portPoints=new int[8],takeoffs=new int[8],links=new int[8];
         PortArt ports;
@@ -99,17 +129,19 @@ namespace Regatta
                     float z=Vector3.Dot(axis,offset),from=Vector3.Dot(axis,last-centre);
                     if(from==0||from*z>0)continue;
                     axis*=Sign(z-from);
-                    bool gold=i==FeaturedCut,link=railUntil[id]>time;
-                    int bonus=(gold?55:20)+(link?20:0);
+                    bool gold=i==FeaturedCut,link=rule==0&&railUntil[id]>time;
+                    int bonus=rule==0?(gold?55:20)+(link?20:0):0;
                     b.score+=bonus;portPoints[id]+=bonus;
                     if(link)links[id]++;
                     railUntil[id]=-1;
-                    due[id,i]=time+14;
+                    due[id,i]=time+(rule==2?6:14);
                     b.hp=Min(100,b.hp+22);b.cargo=Min(3,b.cargo+1);b.fuel=Min(100,b.fuel+35);
                     float v=Vector3.Dot(b.rb.linearVelocity,axis);
                     b.rb.AddForce(axis*Clamp(37-v,0,10),ForceMode.VelocityChange);
                     fx.Pop("bank",now+Vector3.up,id);
-                    b.Say((link?"Rail link":gold?"Gold passage":"Passage")+"   +"+bonus+"    /    Repair",1.26f);
+                    if(rule==2)Capture(b,i);
+                    else if(rule==1)b.Say("Rearmed    /    Repair",1.1f);
+                    else b.Say((link?"Rail link":gold?"Gold passage":"Passage")+"   +"+bonus+"    /    Repair",1.26f);
                     break;
                 }
             }

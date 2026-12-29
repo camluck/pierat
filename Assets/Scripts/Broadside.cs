@@ -82,11 +82,16 @@ namespace Regatta
             }
             BuildUndertow();
             OpenPorts();
+            BeginParty();
         }
         Vector3 Rival(Skiff b){
             // Keep the camera on the same rival through a pass. A new hit
             // transfers focus, otherwise favour reachable boats in front.
             var v=volleys[b.id];
+            if(rule==1&&crownId>=0&&crownId!=b.id){
+                v.rival=boats[crownId];v.focus=time;
+                return v.rival.p;
+            }
             if(v.rival&&v.rival.dead<=0&&v.focus>time)return v.rival.p;
             if(time<6 && v.last<0){
                 var across=Opposite(b.id);
@@ -113,15 +118,17 @@ namespace Regatta
             bool sink=b.hp==0;
             v.chain=time-v.last<2.25f?v.chain+1:1;
             v.best=Max(v.best,v.chain);
-            int points=damage+(aerial?10:0)+(sink?25:0);
+            bool stolen=rule==1&&ClaimCrown(a,b,sink);
+            int points=rule==0?damage+(aerial?10:0)+(sink?25:0):0;
             a.score+=points;
             v.points=points;
-            v.call=sink?"SUNK!":aerial?"AIR HIT!":Calls[kind];
+            v.call=stolen?"CROWN!":sink?"SUNK!":aerial?"AIR HIT!":Calls[kind];
             v.last=time;
             v.impact=b.p+Vector3.up*2.5f;
             v.rival=b;v.focus=time+1.6f;
-            if(sink){volleys[b.id].chain=0;a.Say("Sank "+b.nick+"   +25",1.05f);}
-            else if(aerial)a.Say("Air bonus   +10",.75f);
+            if(sink)volleys[b.id].chain=0;
+            if(rule==0&&sink)a.Say("Sank "+b.nick+"   +25",1.05f);
+            else if(rule==0&&aerial)a.Say("Air bonus   +10",.75f);
             if(a.bot==null&&v.chain==3)fx.Pop("full",a.p,a.id);
         }
 

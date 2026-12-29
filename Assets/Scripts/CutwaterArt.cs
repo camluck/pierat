@@ -85,8 +85,10 @@ namespace Regatta
                 contactPoints=point.Count;contactIndices=tris.Count;
                 for(int side=-1;side<=1;side+=2){
                     Shore(side);
-                    Palm(P(side*21,13,side*2),side,side>0?7.5f:6.2f);
-                    Palm(P(side*24,12.8f,-side*1.4f),side,4.4f);
+                    if(Course.Theme==0){
+                        Palm(P(side*21,13,side*2),side,side>0?7.5f:6.2f);
+                        Palm(P(side*24,12.8f,-side*1.4f),side,4.4f);
+                    }
                     Flag(P(side*15.7f,13.6f,-side*3.7f),side);
                     Signals(side);
                 }
@@ -118,6 +120,13 @@ namespace Regatta
                 var previous=new Vector3[N];var ring=new Vector3[N];
                 int layer=0;
                 void Row(float h,float r,int tint,float rough){
+                    if(Course.Theme==2){
+                        rough=0;
+                        tint=layer==2||layer==11?0x63FFFF:layer==4?0xFF55C2:
+                            layer%2==0?0x393873:0x21315C;
+                    }
+                    if(Course.Theme==3)tint=layer==2||layer==11?0xFF692D:
+                            layer==4?0xFFAD32:layer%2==0?0x5D324E:0x834141;
                     for(int j=0;j<N;j++){
                         float a=j*2*PI/N;
                         float wave=Sin(3*a+id+side)+.67f*Cos(5*a+layer);
@@ -143,7 +152,7 @@ namespace Regatta
                 Row(12.4f,7.36f,soap?0xC4F6FF:0xD88157,.7f);
                 Row(12.92f,7.63f,soap?0x39B5C8:0x497F47,.38f);
                 Row(13.55f,7.38f,soap?0xE6FBFF:0x79BD37,.25f);
-                int top=soap?White:0xB0D93B;
+                int top=Course.Theme==2?0x425092:Course.Theme==3?0x803935:soap?White:0xB0D93B;
                 Row(14,6,top,0);
                 for(int j=0;j<N;j++)Face(basePoint+Y*14,previous[j],previous[(j+1)%N],top);
             }
@@ -154,6 +163,8 @@ namespace Regatta
                 var section=new Vector3[8];
                 int[] palette=soap?new[]{0x5195C7,0x87D7F3,0xCCEFFE,0xFFFFFF,0xF4FFFF,0xFFFFFF,0xCCEFFE,0x87D7F3}
                     :new[]{0x6D4255,0x99534E,0xD1784B,0xF8B967,0xC5D745,0xF8B967,0xD1784B,0x99534E};
+                if(Course.Theme==2)palette=new[]{0x292963,0x64EFFF,0x363D78,0xEF54BE,0x362061,0xEF54BE,0x363D78,0x64EFFF};
+                if(Course.Theme==3)palette=new[]{0x543548,0xC85432,0x733B4E,0xFF9036,0x903D3F,0xFF9036,0x733B4E,0xC85432};
                 for(int i=-6;i<=6;i++){
                     float x=i*2.5f,y=13.8f-.032f*x*x,h=18.4f-.018f*x*x;
                     float d=5.7f+.54f*Sin(i*1.89f+id)+.13f*Abs(x);

@@ -58,7 +58,7 @@ namespace Regatta
             Time.fixedDeltaTime=1f/120;Time.maximumDeltaTime=.09f;
 #if UNITY_WEBGL && !UNITY_EDITOR
             WebGLInput.captureAllKeyboardInput=false;
-            QualitySettings.vSyncCount=1;Application.targetFrameRate=-1;Application.runInBackground=false;
+            QualitySettings.vSyncCount=1;Application.targetFrameRate=-1;Application.runInBackground=true;
             QualitySettings.antiAliasing=2;
 #else
             QualitySettings.vSyncCount=1;Application.targetFrameRate=120;Application.runInBackground=true;
@@ -74,7 +74,7 @@ namespace Regatta
             hints=PlayerPrefs.GetInt("Coach",1)!=0;
             foyer=new GameObject("Front desk");var c=foyer.AddComponent<Camera>();c.clearFlags=CameraClearFlags.SolidColor;c.cullingMask=0;c.backgroundColor=new Color(.028f,.06f,.14f);foyer.AddComponent<AudioListener>();
             sound=gameObject.AddComponent<Soundtrack>();sound.Init(this);
-            ui=gameObject.AddComponent<Deck>();ui.Init(this);SetPage(Page.Home);
+            ui=gameObject.AddComponent<Deck>();ui.Init(this);SetPage(Page.Home);TryParty(false);
         }
         public void Save(){
             sound.Apply();
@@ -107,20 +107,20 @@ namespace Regatta
         public void Home(){Release();SetPage(Page.Home);}
         public void StartGame(){
             Release();foyer.SetActive(false);
-            Course.SelectLayout(broadside);
+            Course.SelectLayout(broadside,stage);
             jets=broadside?battleJets:classicJets;
             time=dive=0;zone=0;future=Random.Range(1,8);move=45;bite=0;winner=-1;
             left=broadside?90:rush?60:120;countdown=practice?.62f:2.75f;beat=4;
             humans=solo?1:crewSize;
-            match=new GameObject(stage==0?"Sunstroke Cay":"Tub Trouble");
+            match=new GameObject(MapNames[stage]);
             look=match.AddComponent<TideLook>();look.Initialize(stage==1);
-            fx=match.AddComponent<Juice>();fx.Initialize(look.Solid,look.Foam);
+            fx=match.AddComponent<Juice>();fx.viewer=Viewer;fx.Initialize(look.Solid,look.Foam);
             if(broadside)fx.tracers=shots;
             sound.Begin(fx);
             course=new Course(match.transform,look,stage==1,race,tune);
             glass=null;
             if(stage==0){glass=match.AddComponent<Glasshouse>();glass.Initialize();match.AddComponent<Festival>().Initialize(look.Solid);}
-            else Porcelain.Build(match.transform,look.Solid);
+            else if(stage==1)Porcelain.Build(match.transform,look.Solid);
             BreakerTrim.Build(match.transform,look.Solid);
             for(int j=0;j<jets.Length;j++)jets[j].w=0;
             look.Jets(jets);
@@ -134,6 +134,7 @@ namespace Regatta
                 if(i<humans)views[i]=new Chase(match.transform,i,humans);
             }
             if(broadside)StartBroadside();
+            if(online)PrepareFleet();
             views[0].cam.gameObject.AddComponent<AudioListener>();
             Physics.SyncTransforms();
             SetPage(Page.Grid);
@@ -143,23 +144,34 @@ namespace Regatta
 #if !UNITY_WEBGL || UNITY_EDITOR
             if(JetCheck()||RailCheck()||BoundaryCheck()||ImpactCheck()||TrialUpdate())return;
 #endif
+            if(PumpParty())return;
             if(page!=Page.Grid&&page!=Page.Run){ui.Navigate();return;}
             if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.P)||Input.GetKeyDown(KeyCode.JoystickButton7)){
-                SetPage(Page.Pause);sound.Navigate(-1);return;
+                if(online){
+                    partyQuit=!partyQuit;
+                    boats[Viewer].ClearInput();ResetPointer();
+                }else {SetPage(Page.Pause);sound.Navigate(-1);return;}
+            }
+            if(partyQuit&&Input.GetKeyDown(KeyCode.Return)){
+                Publish("L");return;
             }
             if(Input.GetKeyDown(KeyCode.H)){hints=!hints;Save();}
             if(humans==1&&Input.GetKeyDown(KeyCode.M)){muted=!muted;Save();sound.Navigate(2);}
             if(practice&&Input.GetKeyDown(KeyCode.R))boats[0].Spawn();
             if(!Input.GetMouseButton(0)||Input.GetMouseButtonDown(0))menuClick=false;
             for(int i=0;i<humans;i++){
-                var b=boats[i];int pad=padCount==1&&humans==2?i-1:i<padCount?i:-1;
+                var b=boats[i+Viewer];int pad=padCount==1&&humans==2?i-1:i<padCount?i:-1;
                 if(i==0&&testDrive&&page==Page.Run)continue;
-                var input=Helm.Read(i,pad,b.cmd.jump,broadside);
+                var input=Helm.Read(i,pad,!replica&&b.cmd.jump,broadside);
                 if(i==0&&broadside)ReadPointer(b,ref input);
-                if(broadside&&page==Page.Run)b.ApplyInput(input);
+                if(online&&(partyQuit||!Application.isFocused))input=default;
+                if(!replica&&broadside&&page==Page.Run)b.ApplyInput(input);
                 else b.cmd=input;
                 if(Input.GetKeyDown(i==0?KeyCode.V:KeyCode.J)||(pad>=0&&Input.GetKeyDown((KeyCode)((int)KeyCode.Joystick1Button8+pad*20))))b.lockCam=!b.lockCam;
-                if(i==0)for(int w=0;w<6;w++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+w)))b.Equip(w);
+                int equip=-1;
+                if(i==0&&!partyQuit)for(int w=0;w<6;w++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+w)))equip=w;
+                if(replica){if(page==Page.Run)SendHelm(b,equip);return;}
+                if(equip>=0)b.Equip(equip);
             }
             if(page==Page.Grid){
                 countdown-=Min(.05f,Time.unscaledDeltaTime);int tick=CeilToInt(countdown);
@@ -168,12 +180,13 @@ namespace Regatta
             }
         }
         void OnApplicationFocus(bool focused){
-            if(!focused&&page==Page.Run&&!testDrive)SetPage(Page.Pause);
+            if(!focused&&online&&boats!=null)boats[Viewer].ClearInput();
+            if(!online&&!focused&&page==Page.Run&&!testDrive)SetPage(Page.Pause);
         }
         [System.NonSerialized] public bool testDrive;
         [System.NonSerialized] public Helm testInput;
         void FixedUpdate(){
-            if(page!=Page.Run)return;
+            if(replica||page!=Page.Run)return;
             float dt=Time.fixedDeltaTime;time+=dt;
             if(!race&&!practice){left=Max(0,left-dt);if(left==0){Finish();return;}}
             if(!race&&!broadside){
@@ -186,7 +199,7 @@ namespace Regatta
             if(testDrive){boats[0].cmd=testInput;testInput.jump=false;}
             for(int j=0;j<jets.Length;j++)if(jets[j].w>0)jets[j].w=Max(0,jets[j].w-dt/.85f);
             foreach(var b in boats)b.Drive(dt);
-            if(broadside){TickUndertow(dt);TickFling(dt);TickPorts();}
+            if(broadside){TickUndertow(dt);TickFling(dt);TickPorts();TickParty(dt);}
             foreach(var item in course.items){
                 if(item.due>time)continue;
                 if(!item.tr.gameObject.activeSelf)item.tr.gameObject.SetActive(true);
@@ -233,6 +246,7 @@ namespace Regatta
                 if(rush&&top<25)winner=-2;
             }
             fx.Pop(winner>=0&&winner<humans?"win":"lose",boats[0].p,0);SetPage(Page.Results);
+            if(online)SendResults();
         }
         void Collect(Skiff b,bool theft){
             b.cargo++;b.bleed=0;
@@ -241,21 +255,23 @@ namespace Regatta
             fx.Pop("pie",b.p+Vector3.up,b.id);
         }
         void LateUpdate(){
+            if(partyOpen)return;
+            if(online)UpdateFleet();
             if(page==Page.Run||page==Page.Grid){
                 float dt=Min(.045f,Time.unscaledDeltaTime);
                 for(int i=0;i<8;i++){
                     if(i<boats.Length){
                         var b=boats[i];var pos=b.transform.position;
                         fleet[i]=new Vector4(pos.x,pos.z,b.dead>0||pos.y>1?-1:b.speed,Atan2(b.f.x,b.f.z));
-                        if(i<humans){
-                            views[i].Follow(b,Target(b),dt);
+                        if(i>=Viewer&&i<Viewer+humans){
+                            views[i-Viewer].Follow(b,Target(b),dt);
                             if(broadside&&page==Page.Run&&b.dead<=0)b.sight=ResolveAim(b,Pointer(b));
                         }
                         b.Paint();
                     }else fleet[i]=new Vector4(0,0,-1,0);
                 }
-                if(broadside)ports.Paint(this);
-                look.Jets(jets);look.Pilots(fleet);look.Goal(Target(boats[0]),race||broadside?0:range);
+                if(broadside){ports.Paint(this);PaintParty();}
+                look.Jets(jets);look.Pilots(fleet);look.Goal(Target(boats[Viewer]),race||broadside?0:range);
                 if(!race&&!broadside){
                     float close=999;
                     for(int i=0;i<humans;i++)close=Min(close,Dist(goal,boats[i].p));

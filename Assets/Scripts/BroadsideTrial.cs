@@ -10,7 +10,7 @@ namespace Regatta
     // Run the native player with -batchmode -broadside-test [-broadside-capture] [-trial-output <directory>].
     // The test places boats to reproduce encounters. Attacks, contacts, points,
     // knockback, respawns and countdowns all use the shipping simulation.
-    public sealed class BroadsideTrial : MonoBehaviour
+    public sealed partial class BroadsideTrial : MonoBehaviour
     {
         RaceDirector g;
         string report,output;
@@ -435,6 +435,8 @@ namespace Regatta
             g.Home();yield return null;
             yield return Guns();
             yield return DriveBy();
+            yield return PartyRulesTrial();
+            yield return FleetTrial();
             yield return Coast();
             Check("no exceptions",exceptions==0);
             Record($"RESULT {checks-failures}/{checks} passed, {failures} failed");

@@ -6,7 +6,7 @@ using static Regatta.Course;
 namespace Regatta
 {
     // A common deck mesh and two coats of ring paint shared by every port.
-    internal sealed class PortArt
+    internal sealed partial class PortArt
     {
         static Color32 Paint(int c)=>new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
         static readonly Color32 Navy=Paint(0x102344),Ocean=Paint(0x14547B),Aqua=Paint(0x23FFE2),
@@ -136,9 +136,9 @@ namespace Regatta
         }
         public void Paint(RaceDirector g){
             for(int i=0;i<4;i++){
-                bool on=g.FeaturedCut==i;
-                bool cooling=g.humans==1&&!g.CutReady(0,i);
-                var mesh=cooling?spent:on?rich:standard;
+                bool on=g.rule==0&&g.FeaturedCut==i;
+                bool cooling=g.humans==1&&!g.CutReady(g.Viewer,i);
+                var mesh=g.rule==2&&g.portOwner[i]>=0?teamRings[g.portOwner[i]]:cooling?spent:on?rich:standard;
                 if(signs[i].sharedMesh!=mesh)signs[i].sharedMesh=mesh;
                 var flare=suns[i];
                 bool glow=on&&!cooling;

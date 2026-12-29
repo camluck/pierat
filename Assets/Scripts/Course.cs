@@ -25,7 +25,7 @@ namespace Regatta
             public readonly (Vector3 p,float r,string art)[] rocks={
                 (V(-19,-17),6.4f,"light"),(V(22,-14),5.6f,"palm"),(V(18,23),7.3f,"port"),(V(-19,25),6.9f,"skull"),(V(-48,3),5,"mill"),(V(45,3),5,"rock"),(V(-3,49),5.2f,"palm"),(V(-34,-42),4.2f,"rock"),(V(36,-41),5.4f,"palm")};
             // The world expands independently of boat size, jump forces and sight lines.
-            public Layout(float scale,bool wide){
+            public Layout(float scale,bool wide,int map=0){
                 float radius=65*scale;
                 foreach(var a in new[]{starts,zones,gates,pies,boxes,traps})
                     for(int i=0;i<a.Length;i++)a[i]*=scale;
@@ -37,10 +37,25 @@ namespace Regatta
                         (V(-69,-69),8,"light"),(V(69,-69),7,"palm"),
                         (V(69,69),9,"port"),(V(-69,69),8.5f,"skull")
                     };
+                    if(map==2){
+                        // Staggered pylons break the straight firing line. Commit to
+                        // the slalom or take the empty northeast/southwest flanks.
+                        outcrops.Clear();
+                        foreach(int i in new[]{-1,1}){
+                            outcrops.Add((V(8*i,56*i),12,"beacon"));
+                            outcrops.Add((V(74*i,-74*i),10,"beacon"));
+                        }
+                    }else if(map==3){
+                        // Leave a clear bowl for the four opposing launch lines.
+                        outcrops.Clear();
+                        for(int i=0;i<4;i++)outcrops.Add((Yaw(90*i)*V(78,70),14,"vent"));
+                    }
                     foreach(var port in SeaLanes.Cuts)foreach(int side in new[]{-1,1})
                         outcrops.Add((port+side*20*port.normalized,11,"passage"));
                     rocks=outcrops.ToArray();
-                    traps=new[]{V(-44,7),V(64,-97),V(5,57)};
+                    traps=map==2?new[]{V(-52,-9),V(52,9),V(0,89)}:
+                          map==3?new[]{V(-61,19),V(61,-19),V(0,0)}:
+                          new[]{V(-44,7),V(64,-97),V(5,57)};
                 }
                 // Long, contested crossing routes. Leave a clear landing past the middle deck.
                 var supply=new List<Vector3>(pies);
@@ -78,10 +93,18 @@ namespace Regatta
                     // solid land clear. The outer circuit is also a supply route.
                     bool Blocked(Vector3 p){
                         foreach(var rock in rocks)if(Dist(p,rock.p)<rock.r+3)return true;
-                        foreach(var ramp in SeaLanes.Ramps)if(Dist(p,ramp.p)<10)return true;
+                        foreach(var ramp in SeaLanes.For(map))if(Dist(p,ramp.p)<10)return true;
                         foreach(var cut in SeaLanes.Cuts)if(Dist(p,cut)<19)return true;
                         foreach(var trap in traps)if(Dist(p,trap)<6)return true;
                         return false;
+                    }
+                    if(map>=2){
+                        // Give the outer shoreline a reason to run wide.
+                        for(int i=0;i<4;i++){
+                            var p=Yaw(i*90)*V(map==2?171:157,map==2?56:87);
+                            supplies.RemoveAll(v=>Dist(v,p)<10);
+                            supplies.Add(p);
+                        }
                     }
                     supplies.RemoveAll(Blocked);
                     var ammo=new List<Vector3>(pies);
@@ -105,11 +128,17 @@ namespace Regatta
         static class Maps {
             internal static readonly Layout Classic=new Layout(ClassicScale,false);
             internal static readonly Layout WideWater=new Layout(WideScale,true);
+            internal static readonly Layout Neon=new Layout(WideScale,true,2);
+            internal static readonly Layout Cinder=new Layout(WideScale,true,3);
             internal static Layout Active=Classic;
         }
         static Layout active=>Maps.Active;
-        public static void SelectLayout(bool wide)=>Maps.Active=wide?Maps.WideWater:Maps.Classic;
-        public static bool Wide=>active==Maps.WideWater;
+        public static int Theme {get;private set;}
+        public static void SelectLayout(bool wide,int map=0){
+            Theme=wide&&(map==2||map==3)?map:0;
+            Maps.Active=Theme==2?Maps.Neon:Theme==3?Maps.Cinder:wide?Maps.WideWater:Maps.Classic;
+        }
+        public static bool Wide=>active!=Maps.Classic;
         public static float scale=>Wide?WideScale:ClassicScale;
         public static float radius=>65*scale;
         public static Vector3[] starts=>active.starts;
@@ -119,6 +148,8 @@ namespace Regatta
         public static Vector3[] boxes=>active.boxes;
         public static Vector3[] traps=>active.traps;
         public static (Vector3 p,float r,string art)[] rocks=>active.rocks;
+        public static (Vector3 p,float r,string art)[] PreviewRocks(int map)=>
+            (map==2?Maps.Neon:map==3?Maps.Cinder:Maps.WideWater).rocks;
         public static Vector3 Rail(float t,int s)=>Wide?RailLines.Point(t,s):V(scale*s*(-38-18*Sin(PI*t)),scale*s*(60*t-30),.5f+8.4f*Sin(PI*t));
         public static Vector3 Tangent(float t,int s)=>(Rail(t+.001f,s)-Rail(t-.001f,s)).normalized;
         public static Vector3 GateDir(int g)=>(gates[(g+1)%9]-gates[(g+8)%9]).normalized;
@@ -215,9 +246,10 @@ namespace Regatta
             bank=Surface("Sea wall",.018f,tuning.wallBounce);
             bank.bounceCombine=PhysicsMaterialCombine.Average;
             deck=Surface("Ramp",.012f,.018f);
-            Art(bath?"bath":"backdrop",Vector3.zero).transform.localScale=new Vector3(scale,1.45f,scale);
+            if(Theme!=0)BroadsideWorld.Build(this,bank);
+            else Art(bath?"bath":"backdrop",Vector3.zero).transform.localScale=new Vector3(scale,1.45f,scale);
             foreach(var o in rocks){
-                if(o.art=="passage")continue;
+                if(o.art=="passage"||Theme!=0)continue;
                 var a=Art((bath?"bath_":"")+o.art,o.p,Atan2(o.p.x,o.p.z)*Rad2Deg*.55f);
                 a.transform.localScale=Vector3.one*(o.r/6);
                 Reef(o.p,o.r,o.art,bath);

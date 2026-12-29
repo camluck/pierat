@@ -2,9 +2,29 @@
 
 **[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · [Start muted](https://camluck.github.io/pierat-play/broadside/?mute=1) · [All five games](#variant-gallery) · [Original 07](https://camluck.github.io/pierat-play/?v=07)
 
-A six-boat, 90-second fight. Smack a rival with a spring glove, toss a pie after the airborne boat and ride the blowhole to set up your next shot.
+Two to eight boats. Ninety seconds. Smack a rival with a spring glove, toss a pie after the airborne boat and ride the blowhole to set up your next shot.
 
 Press **Enter** and hold **W**. Steer with **A/D** and aim independently with the **mouse**. **Left-click** for one shot or hold for automatic fire. **Right-click** throws a pie. **F** uses your equipped gadget, starting with the Haymaker. **Scroll** or press **Q** to change it.
+
+## Play with friends
+
+1. Open **Play online** in the [browser build](https://camluck.github.io/pierat-play/broadside/). Pick a pilot name, create a room and copy its invite link or eight-character code.
+2. Each friend opens the game on their own device, joins and presses **Ready**. One seat per browser. Choose the arena, mode and number of bots. Turn bots down to zero for a duel.
+3. The host starts the round. Keep the host tab active. After the horn, everyone returns to the same room in five seconds. The room remembers wins and the last scores. Change the rules or play again.
+4. **Esc** or **P** opens the leave prompt. Confirm with **Enter**. Online rounds continue while the prompt is up. A bot takes a departing guest’s seat until the horn. New pilots can join between rounds. Closing the host tab ends the room.
+
+| Mode | How to win |
+| --- | --- |
+| Broadside | Score damage, sink rivals, land airborne shots and chain rail exits into gold rings. |
+| Crown Chase | First hit claims the crown. The holder earns 10 points per second. After a one-second grace period, hit the holder to take it. |
+| Port Royale | Sail through a tunnel to capture it. Each port you hold pays 5 points per second. Rivals can steal it immediately. Each boat waits six seconds to reuse that ring. |
+
+| Neon Narrows | Cinder Cove |
+| --- | --- |
+| ![Neon Narrows from the chase camera](Gallery/Broadside-Neon.png) | ![Cinder Cove from the chase camera](Gallery/Broadside-Cinder.png) |
+| Weave between the towers or cut across the bends on a ramp. | Jump the center of the caldera or skirt the outer cliffs to steal a port. |
+
+All three modes work on Sunstroke Cay, Tub Trouble, Neon Narrows and Cinder Cove. **Match setup** also offers these combinations locally, with bots or two-player split screen.
 
 ## Pick your opening
 
@@ -16,7 +36,7 @@ Broadside now gives you **416 meters** of water across the arena. The closest po
 - **Left** — Cut toward the purple crate for a new weapon before the first exchange.
 - **Right** — Ride the swirl to beat a rival to the crossing or swing wide around the island.
 
-Bots start in separate lanes and make wider turns after a close pass. If you sink, the game looks for clear water away from other boats, reefs and traps. Boat speed and weapon range stay the same. The other modes keep the original 279.5-meter arena.
+Bots start in separate lanes and make wider turns after a close pass. If you sink, the game looks for clear water away from other boats, reefs and traps. Boat speed and weapon range stay the same. The four classic modes keep the original 279.5-meter arena.
 
 ## Take the outside line
 
@@ -35,7 +55,7 @@ The compass under the radar points toward the **gold ring**. It moves every 15 s
 | Catch the gold ring | 55 points plus the same supplies |
 | Grind at least 32 m, then reach a ready ring within 5 seconds of leaving the rail | 20 extra points, up to 75 through gold |
 
-Ring points count toward your total and appear separately on the results screen. A sink clears your pending rail bonus. Both Broadside stages use the new layout.
+Ring points count toward your total and appear separately on the results screen. A sink clears your pending rail bonus. These ring rewards apply to Broadside. Crown Chase and Port Royale score possession.
 
 | Wind up | Follow through | Ride the eruption |
 | --- | --- | --- |
@@ -80,12 +100,15 @@ Match setup also has 07's Bot Brawl, Solo Rush, Circuit and Free Play. In Bot Br
 
 In 07's other modes, left click uses the equipped weapon and right click drives forward.
 
-Arrows or WASD navigate the menus. Enter selects and Esc goes back or pauses. P toggles pause in a match, including in fullscreen. H hides hints. M toggles sound in menus and one-player matches. In split screen one connected gamepad goes to the second pilot, two pads are assigned in device order. Joystick indices depend on the device and OS.
+Arrows or WASD navigate the menus. Enter selects and Esc goes back or pauses local play. P toggles pause in a local match, including in fullscreen. H hides hints. M toggles sound in menus and one-player matches. In split screen one connected gamepad goes to the second pilot, two pads are assigned in device order. Joystick indices depend on the device and OS.
 
 ## Unity project
 
-Based on [Playtest 07](https://github.com/camluck/pierat/tree/archive/pie-rat-07). Open `Assets/Harbor.unity` in Unity 6000.6.7f1 with the Built-in Render Pipeline. Keyboard or gamepad required. Multiplayer is local split-screen with bots. **T** changes tracks. The original three-track shuffle and adaptive score are available from Audio mix.
+Based on [Playtest 07](https://github.com/camluck/pierat/tree/archive/pie-rat-07). Open `Assets/Harbor.unity` in Unity 6000.6.7f1 with the Built-in Render Pipeline. Keyboard or gamepad required. Online rooms are available in WebGL. Native builds support local split screen and bots. **T** changes tracks. The original three-track shuffle and adaptive score are available from Audio mix.
 
+Online play uses PeerJS 1.5.5, loaded on demand, and its public signaling service to connect browsers. The host runs physics, cooldowns, scoring and the clock. Guests transmit controls and aim over WebRTC and interpolate the shared state. Only invite people you trust. A room code grants access and direct connections can reveal network addresses to participants. Restrictive networks may prevent a connection. There is no dedicated game server, permanent leaderboard or host migration.
+
+- Run `node Tests/Party/spec.mjs` for the simulated room tests. The Unity trials separately check remote aiming, host damage, bot substitution, round-trip world state and guest results.
 - **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. Combat tests check short taps, sustained fire, shared cooldowns, moving targets, cover, point-blank shots, drive-bys, rear fire and shooting on a rail. The course trials cover 18 ramp launches, eight rails in both directions, the rail-to-ring transfer, four island tunnels, the original mode boundaries and the opening for two to eight boats. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
 - **Pie Rat → Build Web** requires Web Build Support. Serve the checked-in player with `python3 -m http.server 8000 --directory docs` and visit [localhost](http://localhost:8000/).
 - To deploy, copy the new `Builds/Web` output into this branch's `docs` and only the [corresponding player directory](https://github.com/camluck/pierat-play/tree/main/broadside). Keep the 07 root build and other game directories intact.

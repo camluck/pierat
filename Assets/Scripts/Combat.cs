@@ -96,14 +96,18 @@ namespace Regatta
             if(a.weapon==1)a.Strike();
             LaunchShot(a,ResolveAim(a,pointer).dir);
         }
-        void LaunchShot(Skiff a,Vector3 aim){
-            Vector3 top=a.p+Vector3.up;
+        GameObject Cheese(){
             var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name="Sharp cheddar";
             go.transform.SetParent(match.transform,false);go.transform.localScale=new Vector3(.56f,.52f,.8f);
-            go.transform.position=top+aim*2.7f;go.transform.rotation=Quaternion.LookRotation(aim);
             go.GetComponent<Collider>().enabled=false;
             var mr=go.GetComponent<MeshRenderer>();mr.sharedMaterial=look.Solid;
             var block=new MaterialPropertyBlock();block.SetColor("_Tint",new Color(1,.56f,.015f));mr.SetPropertyBlock(block);
+            return go;
+        }
+        void LaunchShot(Skiff a,Vector3 aim){
+            Vector3 top=a.p+Vector3.up;
+            var go=Cheese();
+            go.transform.position=top+aim*2.7f;go.transform.rotation=Quaternion.LookRotation(aim);
             var body=go.AddComponent<Rigidbody>();body.useGravity=false;body.linearVelocity=aim*ShotSpeed(a);
             body.angularVelocity=new Vector3(0,3,5);shots.Add(new Shot{owner=a,aerial=a.p.y>=1.5f,rb=body,born=time});
             fx.Pop("cheese",go.transform.position,a.id);

@@ -5,7 +5,7 @@ namespace Regatta {
         void Magazine(Skiff b,float x){
             float wait=g.volleys[b.id].reload-g.time;
             Plate(x,114,260,44,scan,6);
-            Keycap(b.id==0?"RMB":"K",x-95,114,48);
+            Keycap(b.id==g.Viewer?"RMB":"K",x-95,114,48);
             Left("THROW",x-61,114,14,cream);
             for(int i=0;i<3;i++){
                 float dx=x+15+i*39;
@@ -69,7 +69,7 @@ namespace Regatta {
                 float y=q.z<1?h*.4f:Clamp((1-q.y)*h-65,164,h*.51f);
                 float scale=1+.4f*Sin(PI*Clamp01(age/.18f));
                 float fade=Clamp01((.78f-age)*9);
-                Pop(v.call+"  +"+v.points,x,y-age*44,38*scale*fade,cream,5);
+                Pop(v.points>0?v.call+"  +"+v.points:v.call,x,y-age*44,38*scale*fade,cream,5);
             }
             if(v.chain>1&&age<2.25f){
                 float x=w-160;
@@ -91,8 +91,8 @@ namespace Regatta {
                 if(range>46 && p.y>.18f && p.y<.85f && g.time>.65f){
                     float x=Clamp(p.x*w,split?98:247,w-103);
                     float y=Clamp((1-p.y)*h-57,144,h*.55f);
-                    Cut(x,y,150,30,scan);
-                    Tag(v.rival.nick+"    "+RoundToInt(range)+" m",x,y,15,frost);
+                    Cut(x,y,g.online?204:150,30,scan);
+                    Tag(v.rival.nick+"    "+RoundToInt(range)+" m",x,y,15,g.rule==1&&g.crownId==v.rival.id?gold:frost);
                     Mark("vector",x,y+22,15,gold,-90);
                 }
                 return;

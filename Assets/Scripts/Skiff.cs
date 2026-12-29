@@ -97,6 +97,25 @@ namespace Regatta
                 g.Fling(this,pressedPie);
             }
         }
+        internal int LocalSeats=>g.humans;
+        internal Vector3 wireVelocity;
+        public Vector3 velocity=>g.replica?wireVelocity:rb.linearVelocity;
+        internal RaceDirector.Aim remoteAim;
+        internal float RemoteKick=>kick;
+        internal void RemotePose(int tool,float recoil,int boosts,float surf,float grind,float started){
+            currents=boosts;currentTime=surf;grindMetres=grind;grindStart=started;
+            incoming=wireVelocity;
+            if(dead>0){
+                if(rig.activeSelf){
+                    ClearInput();rig.SetActive(false);tools[weapon].SetActive(false);
+                    foreach(var x in tray)x.SetActive(false);
+                    visible=0;cord.enabled=false;
+                }
+                return;
+            }
+            if(!rig.activeSelf){rig.SetActive(true);elastic.Reset();snap=true;}
+            Equip(tool);kick=recoil;
+        }
         public Rigidbody rb;
         public GameObject rig;
         [System.NonSerialized] public Bot bot;
@@ -150,7 +169,7 @@ namespace Regatta
             if(g.broadside)elastic=new ElasticSkiff(this,tools,tray,g.look.Solid);
             cord=new GameObject("Reel").AddComponent<LineRenderer>();cord.transform.SetParent(transform,false);
             cord.sharedMaterial=g.look.Foam;cord.positionCount=3;cord.widthMultiplier=.1f;cord.startColor=cord.endColor=new Color(1,.63f,.03f,1);cord.enabled=false;
-            if(id>=g.humans)bot=new Bot();
+            if(id>=g.PilotCount)bot=new Bot();
             rack=g.practice?63:1;Equip(0);
             g.fx.Attach(id,transform);
             Spawn(false);
@@ -306,7 +325,7 @@ namespace Regatta
                     rb.AddTorque(axis,ForceMode.Acceleration);fuel=Min(100,fuel+60*dt);wet=slide=boost=false;return;
                 }
             }
-            float steer=cmd.turn*(bot==null?g.sensitivity:1);
+            float steer=cmd.turn*(bot==null?g.Steering(id):1);
             bool prev=boost;
             Surf(v,dt);
             bool riding=currentTime>0;

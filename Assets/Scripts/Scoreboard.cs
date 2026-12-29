@@ -74,7 +74,7 @@ namespace Regatta {
             Cut(mid,44,166,69,smoke);
             string clock=g.race?Clock(g.time):g.practice?"FREE PLAY":Clock(g.left);
             Label(clock,mid,33,g.practice?28:39,urgent?alarm:frost);
-            Tag(g.broadside?"BROADSIDE":g.race?"LAP  "+Min(2,1+b.passed/9)+" / 2":g.practice?"TRAINING":"FISH MOVES   "+CeilToInt(g.move)+"s",mid,62,14,g.move<=6?ice:aqua);
+            Tag(g.broadside?g.RuleName.ToUpperInvariant():g.race?"LAP  "+Min(2,1+b.passed/9)+" / 2":g.practice?"TRAINING":"FISH MOVES   "+CeilToInt(g.move)+"s",mid,62,14,g.move<=6?ice:aqua);
             int position=1,lead=0,peers=0;
             foreach(var o in g.boats){if(o.score>b.score)position++;if(o.score==b.score)peers++;lead=Max(lead,o.score);}
             float x=w-160;
@@ -135,7 +135,7 @@ namespace Regatta {
                 if(g.broadside&&i==0)Hint("MOUSE","Aim",238,68);
                 else Hint(i==0?"V":"J","Target",236,31);
             }else if(g.practice||g.time<11){
-                string help=g.broadside?"Ride a rail into a ring for +20 extra":g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
+                string help=g.broadside?(g.rule==0?"Ride a rail into a ring for +20 extra":g.RuleHint):g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
                 Plate(mid,y,g.practice?488:328,35,shadow,5);Tag(help,mid,y,16,frost);
             }
         }
@@ -145,11 +145,11 @@ namespace Regatta {
             float w=W/S,h=H/g.humans/S;
             for(int i=0;i<g.humans;i++){
                 Y=i*H/g.humans;
-                var b=g.boats[i];var cam=g.views[i].cam;
+                var b=g.boats[i+g.Viewer];var cam=g.views[i].cam;
                 float center=w*.5f;
                 Stamp("shade",center,h/2,w,h);
                 float gap=Max(0,radius-Flat(b.p).magnitude-2);
-                float closing=Vector3.Dot(Flat(b.p).normalized,Flat(b.rb.linearVelocity));
+                float closing=Vector3.Dot(Flat(b.p).normalized,Flat(b.velocity));
                 bool warn=closing>4&&gap<closing*1.08f&&g.page==Page.Run&&b.rail==0;
                 HeadingBar(b,w,h,warn);
                 occupied=0;
@@ -167,8 +167,9 @@ namespace Regatta {
                     if(hide||Physics.Linecast(cam.transform.position,o.p+Vector3.up*3,1<<terrain))continue;
                     tags[occupied++]=box;
                     if(g.broadside){
-                        Plate(x,y,98,29,shadow,4);
-                        Tag(o.nick,x,y-3,14,o.guard>.22f?ice:frost);
+                        bool crown=g.rule==1&&g.crownId==o.id;
+                        Plate(x,y,g.online?122:98,29,shadow,4);
+                        Tag(o.nick,x,y-3,o.nick.Length>10?12:14,crown?gold:o.guard>.22f?ice:frost);
                         Bar(x,y+9,84,3,o.hp*.01f,o.color,1);
                         continue;
                     }
@@ -179,7 +180,7 @@ namespace Regatta {
                 if(g.page==Page.Grid){
                     float y=split?h*.329f:h*.285f;
                     Pop(g.practice?"FREE PLAY":""+Max(1,CeilToInt(g.countdown)),center,y,g.practice?51:92,Color.white);
-                    string objective=g.broadside?"Sink +25    /    Air +10    /    Gold ring +55":g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
+                    string objective=g.broadside?(g.rule==0?"Sink +25    /    Air +10    /    Gold ring +55":g.RuleBrief):g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
                     Cut(center,ny,g.broadside?460:385,47,smoke);Tag(objective,center,ny,19,frost);
                 }else if(b.dead>0)Pop("BACK IN "+CeilToInt(b.dead),center,h*.318f,52,alarm);
                 else if(g.time<.65f)Pop("GO",center,h*.31f,78,acid);

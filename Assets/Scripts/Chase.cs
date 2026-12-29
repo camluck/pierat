@@ -59,7 +59,7 @@ namespace Regatta
             bool rail=Course.Wide&&b.rail!=0;
             if(rail&&!rear&&!b.lockCam){
                 var u=RailLines.Parameter(p,b.rail);
-                var railDirection=Sign(Vector3.Dot(b.rb.linearVelocity,Course.Tangent(u,b.rail)));
+                var railDirection=Sign(Vector3.Dot(b.velocity,Course.Tangent(u,b.rail)));
                 var tangent=Course.Tangent(Clamp01(u+.065f*railDirection),b.rail);
                 want=Heading(tangent*railDirection);
             }

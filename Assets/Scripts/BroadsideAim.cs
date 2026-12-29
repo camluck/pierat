@@ -39,7 +39,7 @@ namespace Regatta
             public float range;
             public Skiff target;
         }
-        internal Vector2? Pointer(Skiff a)=>a.id==0&&a.bot==null&&a.cmd.pointing?a.cmd.cursor:(Vector2?)null;
+        internal Vector2? Pointer(Skiff a)=>(a.id==Viewer||online)&&a.bot==null&&a.cmd.pointing?a.cmd.cursor:(Vector2?)null;
 
         // Project onto hull height. Projecting onto the bottom of the hull
         // would bias abeam shots several metres forward in a low chase view.
@@ -61,6 +61,7 @@ namespace Regatta
         // A pointer picks one visible hull in screen space, independent of
         // rudder, camera yaw or whether the shot is across the stern.
         internal Aim ResolveAim(Skiff a,Vector2? pointer){
+            if(pointer.HasValue&&online&&a.id!=Viewer&&!replica)return a.remoteAim;
             Vector3 top=a.p+Vector3.up;
             Camera cam=pointer.HasValue?views[0].cam:null;
             var solution=cam?OpenWater(cam,pointer.Value,top):new Aim{dir=a.f,range=38};
@@ -84,7 +85,7 @@ namespace Regatta
                     if(cost>best)continue;
                 }
                 if(Physics.Linecast(top,top+d,1<<terrain))continue;
-                var v=b.rb.linearVelocity;
+                var v=b.velocity;
                 // Solve |d + vt| = muzzle offset + speed*t for positive t.
                 float c=d.sqrMagnitude-2.7f*2.7f;
                 float r=Vector3.Dot(d,v)-2.7f*speed;

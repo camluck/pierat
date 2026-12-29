@@ -131,7 +131,7 @@ namespace Regatta
         public void Open(Page p){choice=0;enter=Time.unscaledTime;hits.Clear();mouse=Input.mousePosition;}
         bool Key(KeyCode k)=>Input.GetKeyDown(k);
         public void Navigate(){
-            if(hits.Count<1)return;
+            if(g.partyOpen||g.online||hits.Count<1)return;
             int before=choice;
             var pos=(Vector2)Input.mousePosition;bool click=Input.GetMouseButtonDown(0);
             float x=pos.x/canvas.scaleFactor,y=H-pos.y/canvas.scaleFactor;
@@ -159,15 +159,27 @@ namespace Regatta
             g.sound.Navigate(cancel?-1:adjust!=0?2:1);
             if(g.page==Page.Home&&accept){
                 if(choice==0)g.StartGame();
-                else if(choice==1)g.SetPage(Page.Setup);
-                else if(choice==4)g.sound.radio.Next(1);
-                else{prior=Page.Home;g.SetPage(choice==2?Page.Help:Page.Audio);}
+                else if(choice==1&&g.HasParty)g.OpenParty();
+                else{
+                    int item=choice-(g.HasParty?1:0);
+                    if(item==1)g.SetPage(Page.Setup);
+                    else if(item==4)g.sound.radio.Next(1);
+                    else{prior=Page.Home;g.SetPage(item==2?Page.Help:Page.Audio);}
+                }
             }else if(g.page==Page.Help&&(accept||cancel))g.SetPage(prior);
             else if(g.page==Page.Setup){
                 if(cancel||choice==6&&accept){g.SetPage(Page.Home);return;}
                 switch(choice){
-                    case 0:g.mode=(g.mode+d+RaceDirector.modes.Length)%RaceDirector.modes.Length;break;
-                    case 1:g.stage=1-g.stage;break;
+                    case 0:
+                        int count=4+RaceDirector.RuleNames.Length;
+                        int mode=((g.broadside?4+g.rule:g.mode)+count+d)%count;
+                        g.mode=Min(4,mode);g.rule=Max(0,mode-4);
+                        if(!g.broadside)g.stage%=2;
+                        break;
+                    case 1:
+                        int maps=g.broadside?RaceDirector.MapNames.Length:2;
+                        g.stage=(g.stage+maps+d)%maps;
+                        break;
                     case 2:if(!g.solo)g.crewSize=3-g.crewSize;break;
                     case 3:if(!g.solo)g.size=2+(g.size-2+7+d)%7;break;
                     case 4:g.handling=(g.handling+d+3)%3;g.Save();break;
@@ -186,8 +198,8 @@ namespace Regatta
             }
         }
         string Style=>g.handling==0?"Smooth":g.handling==1?"Sport":"Twitch";
-        string Stage=>g.stage==0?"Sunstroke Cay":"Tub Trouble";
-        string Mode=>RaceDirector.modes[g.mode];
+        string Stage=>RaceDirector.MapNames[g.stage];
+        string Mode=>g.broadside?g.RuleName:RaceDirector.modes[g.mode];
         void Home(){
             float x=W*.055f,y=H*.5f;
             // Compose the pilot as full bleed key art against a fixed left panel.
@@ -197,31 +209,88 @@ namespace Regatta
             float width=Min(W*.303f,500);
             Stamp("mark",x+width*.53f,y-241,width*1.085f,width*.287f);
             Left("B R O A D S I D E",x+6,y-161,30,gold,true);
-            if(g.broadside)Left("Sink rivals. Run the gold ring.",x+6,y-109,20,cream);
+            if(g.broadside)Left(g.rule==0?"Sink rivals. Run the gold ring.":g.RuleBrief,x+6,y-109,g.rule==0?20:18,cream);
             float mid=x+width*.5f;
-            Button("Play "+Mode,mid,y-29,width,76,null,36);
-            Button("Match setup",mid,y+59,width,72,null,32);
-            Button("How to play",mid,y+145,width,72,null,32);
+            bool online=g.HasParty;
+            Button("Play "+Mode,mid,y-(online?49:29),width,online?64:76,null,online?33:36);
+            if(online){
+                Button("Play online",mid,y+24,width,64,null,32);
+                bool active=choice==1;
+                Plate(x+width-100,y+24,81,25,active?navy:aqua,4);
+                Tag("FRIENDS",x+width-100,y+24,13,active?acid:navy);
+            }
+            Button("Match setup",mid,y+(online?97:59),width,online?64:72,null,32);
+            Button("How to play",mid,y+(online?170:145),width,online?64:72,null,32);
             Left(Stage,x+7,y+236,23,frost);
             Left(g.solo?g.rush?"25 pies    /    60 seconds":"All weapons    /    Unlimited boost":g.size+" boats     /     "+g.crewSize+" local     /     "+(g.broadside?"90 seconds":g.race?"2 laps":"2 minutes"),x+7,y+271,17,dim);
             Keycap("M",x+21,H-43,27);Left(g.muted?"Unmute":"Mute",x+47,H-43,16,frost);
             hits.Add(new Rect(x+145,H-65,156,44));
-            var tint=choice==3?acid:frost;
+            var tint=choice==hits.Count-1?acid:frost;
             for(int i=0;i<4;i++)Plate(x+162+i*5,H-43,3,i==1?17:i==2?10:i==0?6:13,tint,0);
             Left("Audio mix",x+188,H-43,16,tint);
             Mark("angle",x+285,H-43,17,tint);
             if(g.sound.radio!=null){
                 hits.Add(new Rect(W-365,H-104,335,78));
-                RecordBadge(W-198,H-65,choice==4);
+                RecordBadge(W-198,H-65,choice==hits.Count-1);
             }
         }
-        string Mission=>g.broadside?"Sink +25. Air hit +10. Gold passage +55.":g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
+        string Mission=>g.broadside?(g.rule==0?"Sink +25. Air hit +10. Gold passage +55.":g.RuleBrief):g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
         void SettingBack(Texture2D picture){
             if(picture!=null)Backdrop(picture);
             Stamp("veil",W/2,H/2,W,H);
         }
+        // Preview map data directly. Changing the setup menu must never swap
+        // the active physics layout or leave stale rail geometry in a rematch.
+        void ArenaPreview(float x,float y){
+            bool neon=g.stage==2;
+            var rim=neon?C(84,247,255):C(255,163,77);
+            var obstacle=neon?C(251,85,207):C(252,80,45);
+            Plate(W/2,H/2,W,H,neon?C(12,18,54):C(43,21,47),0);
+            Stamp("veil",W/2,H/2,W,H);
+            var ghost=new Color(rim.r,rim.g,rim.b,.13f);
+            for(int i=-5;i<=5;i++){
+                Plate(x+i*53,y,1,490,ghost,0);
+                Plate(x,y+i*44,579,1,ghost,0);
+            }
+            Stamp("radar",x,y,519,519);
+            for(int id=1;id<=8;id++){
+                var from=RailLines.Point(0,id);
+                for(int i=1;i<=6;i++){
+                    var to=RailLines.Point(i/6f,id);
+                    var mid=(to+from)*.5f;var d=to-from;
+                    Plate(x+mid.x,y-mid.z,d.magnitude+1,2.8f,rim,0,Atan2(d.z,d.x)*Rad2Deg);
+                    from=to;
+                }
+                var flare=RailLines.Point(Repeat(T*.34f+id*.25f,1),id);
+                Plate(x+flare.x,y-flare.z,6,6,frost,3);
+            }
+            foreach(var rock in PreviewRocks(g.stage)){
+                float r=rock.r;
+                var tint=rock.art=="passage"?dim:obstacle;
+                Plate(x+rock.p.x,y-rock.p.z,r*2,r*2,tint,neon?2:r,45);
+                Plate(x+rock.p.x,y-rock.p.z,r*1.36f,r*1.36f,navy,neon?2:r,45);
+            }
+            foreach(var ramp in SeaLanes.For(g.stage))
+                Mark("angle",x+ramp.p.x,y-ramp.p.z,14,cream,90-ramp.yaw);
+            for(int i=0;i<4;i++){
+                var port=SeaLanes.Cuts[i];
+                bool rich=g.rule==0&&i==FloorToInt(T*.74f)%4;
+                float size=rich?21:15;
+                Plate(x+port.x,y-port.z,size,size,rich?gold:rim,12);
+                Plate(x+port.x,y-port.z,size-6,size-6,navy,10);
+            }
+            Mark("current",x,y,27,obstacle,-T*65);
+            for(int i=0;i<g.size;i++){
+                var boat=RaceDirector.LaunchPoint(i);
+                Mark("vector",x+boat.x,y-boat.z,17,i<g.crewSize?acid:frost,boat.z<0?90:-90);
+            }
+            Left(neon?"NIGHT":"SUNSET",x-278,y-223,15,rim);
+            Right("416 m",x+278,y-223,15,rim);
+            Left(neon?"Slalom between towers or flank on the rails.":"Use the cross ramps to dive into the caldera.",x-261,y+250,17,frost);
+        }
         void Setup(){
-            SettingBack(g.stage==0?cay:tub);
+            if(g.stage>=2)ArenaPreview(W-363,H/2-135);
+            else SettingBack(g.stage==0?cay:tub);
             float l=W*.055f,x=l+253,y=H/2;
             Section("LOCAL PLAY",l,y-332);
             Left("MATCH SETUP",l,y-271,68,frost,true);
@@ -234,7 +303,7 @@ namespace Regatta
             Left("Arrows to change     /     Enter to select",l,y+342,16,dim);
             float r=W-639;
             Plate(r+276,y+233,578,177,smoke,6);
-            Left(g.stage==0?"01    /    OPEN WATER":"02    /    THE BATH",r+16,y+180,16,aqua);
+            Left("0"+(g.stage+1)+"    /    "+Mode.ToUpperInvariant(),r+16,y+180,16,aqua);
             Left(Stage.ToUpperInvariant(),r+14,y+225,48,frost,true);
             Left(Mission,r+16,y+280,19,frost);
         }
@@ -243,8 +312,8 @@ namespace Regatta
             Plate(W/2,H/2,W,H,C(3,16,31,238),0);
             float x=W/2,y=H/2,l=x-554;
             Section("PILOT GUIDE",l,y-341);
-            Left(g.broadside?"HIT HARD. FLY HIGH.":g.race?"RACE THROUGH THE GATES":g.practice?"FREE PLAY":"COLLECT. STEAL. DELIVER.",l,y-284,57,frost,true);
-            Left(g.broadside?"1 point per hull damage. +25 for a sink. +10 for a hit launched in the air.":g.race?"Cross nine gates in order on each lap. Hit the mint rails for a fast route along the outside.":g.practice?Mission:"Carry up to six pies. Cross the gold ring to score. Every 10 damage spills a pie.",l,y-220,21,dim);
+            Left(g.broadside?(g.rule==0?"HIT HARD. FLY HIGH.":g.RuleName.ToUpperInvariant()):g.race?"RACE THROUGH THE GATES":g.practice?"FREE PLAY":"COLLECT. STEAL. DELIVER.",l,y-284,57,frost,true);
+            Left(g.broadside?(g.rule==0?"1 point per hull damage. +25 for a sink. +10 for a hit launched in the air.":g.RuleDetail):g.race?"Cross nine gates in order on each lap. Hit the mint rails for a fast route along the outside.":g.practice?Mission:"Carry up to six pies. Cross the gold ring to score. Every 10 damage spills a pie.",l,y-220,21,dim);
             if(g.broadside)Left("Move the mouse to aim. Hold left click to fire. Gold leads a rival. G fires forward. Pilot two uses L.",l,y-184,19,cream);
             string[] controls={"ACTION","Throttle / reverse","Turn / air steer","Boost / slide","Jump / dodge",g.broadside?"Use tool / switch":"Fire / switch","Rear / target cam"};
             string[] one={"PILOT ONE","W   /   S","A   /   D","Shift   /   E","Space twice","F   /   Q","C   /   V"};
@@ -260,8 +329,8 @@ namespace Regatta
             }
             if(g.broadside){
                 Left("Pies",l,y+184,19,gold);Left("Right click or R   /   K   /   Right stick click     Throw one pie. Carry up to three.",l+120,y+184,19,frost);
-                Left("Rings",l,y+218,19,gold);Left("Pass through for +20, repairs and ammo. Gold pays +55 and moves every 15s.",l+120,y+218,19,frost);
-                Left("Rail link",l,y+252,19,gold);Left("Grind 32 m and reach a ring within 5s of leaving the rail for +20 more.",l+120,y+252,19,frost);
+                Left("Rings",l,y+218,19,gold);Left(g.rule==0?"Pass through for +20, repairs and ammo. Gold pays +55 and moves every 15s.":"Cross the center of a tunnel to repair your hull, restock pies and refuel.",l+120,y+218,19,frost);
+                Left(g.rule==0?"Rail link":"Grind",l,y+252,19,gold);Left(g.rule==0?"Grind 32 m and reach a ring within 5s of leaving the rail for +20 more.":"Line up with a raised rail at speed. Steer and jump to break away.",l+120,y+252,19,frost);
             }else{
             Left("Boost",l,y+184,19,acid);Left("Drive through a mint swirl for a burst. Hold boost for manual thrust.",l+97,y+184,19,frost);
             Left("Grind",l,y+218,19,acid);Left("Line up with a raised rail at speed. Steer and jump to launch in that direction.",l+97,y+218,19,frost);
@@ -332,7 +401,7 @@ namespace Regatta
             if(!r.IsAdaptive)Bar(x,y+50,596,4,r.Progress,tint,1);
         }
         void AudioPanel(){
-            if(prior==Page.Home)Backdrop(g.stage==0?cay:tub);
+            if(prior==Page.Home&&g.stage<2)Backdrop(g.stage==0?cay:tub);
             Plate(W/2,H/2,W,H,C(2,11,23,228),0);
             float x=W/2,y=H/2,l=x-298;
             Section("SOUND",l,y-333);
@@ -351,7 +420,7 @@ namespace Regatta
         }
         void AdjustMix(float x,bool click,int dir,bool accept,bool cancel){
             if(cancel||choice==hits.Count-1&&accept){
-                g.sound.Navigate(-1);g.SetPage(prior);choice=prior==Page.Pause?2:3;return;
+                g.sound.Navigate(-1);g.SetPage(prior);choice=prior==Page.Pause?2:g.HasParty?4:3;return;
             }
             if(choice==3)g.sound.radio.Next(dir);
             if(choice==4)g.sound.radio.CycleMode(dir);
@@ -381,17 +450,17 @@ namespace Regatta
         void Results(){
             float x=W/2,y=H/2,l=x-536;
             Plate(x,y,W,H,C(4,16,30,231),0);
-            string result=g.testDrive?"STANDINGS":g.winner==-2?"TIME'S UP":g.winner<0?"DRAW":g.winner==0&&g.humans==1?"YOU WIN":g.boats[g.winner].nick.ToUpperInvariant()+" WINS";
+            string result=g.testDrive?"STANDINGS":g.winner==-2?"TIME'S UP":g.winner<0?"DRAW":g.winner==g.Viewer&&g.humans==1?"YOU WIN":g.boats[g.winner].nick.ToUpperInvariant()+" WINS";
             Section("MATCH RESULTS",l,y-337);
-            Left(result,l,y-275,65,frost,true);
+            Left(result,l,y-275,Min(65,1035f/Max(1,result.Length)),frost,true);
             Right(Stage+"    /    "+Mode+"    /    "+Elapsed(g.time),x+530,y-259,19,dim);
             string[] names={"PILOT",g.broadside?"POINTS":g.race?"GATES":"SERVED","HITS",g.broadside?"BEST CHAIN":"STEALS","SUNK"};
             float[] pos=g.broadside?new float[]{-410,-179,117,278,465}:new float[]{-410,-128,68,270,465};
-            if(g.broadside)Tag("RING PTS",x-37,y-183,16,gold);
+            if(g.broadside)Tag(g.RuleStat,x-37,y-183,16,gold);
             for(int i=0;i<5;i++)Tag(names[i],x+pos[i],y-183,16,aqua);
             foreach(var boat in g.boats){
                 int place=PlaceFor(g.boats,boat,out int n);
-                float r=y-135+n*47;Plate(x,r,1070,43,boat.id<g.humans?C(32,69,86):C(9,30,47,230),2);
+                float r=y-135+n*47;Plate(x,r,1070,43,boat.id>=g.Viewer&&boat.id<g.Viewer+g.humans?C(32,69,86):C(9,30,47,230),2);
                 Plate(l+4,r,5,42,boat.color,0);
                 Label(""+place,l+41,r-1,24,dim);
                 Left(boat.nick,l+97,r,20,frost);
@@ -399,8 +468,14 @@ namespace Regatta
                 Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+boat.hits,x+pos[2],r,20,frost);Tag(""+(g.broadside?g.volleys[boat.id].best:boat.stolen),x+pos[3],r,20,frost);Tag(""+boat.sunk,x+pos[4],r,20,frost);
             }
             if(g.boats.Length<6){
-                var boat=g.boats[0];
-                Left(g.broadside?"Longest chain     "+g.volleys[0].best:g.race?"Completed "+boat.passed+" of 18 gates":g.rush?boat.score+" of 25 served":"Biggest delivery     "+boat.best+" / 6",l,y+178,22,dim);
+                var boat=g.boats[g.Viewer];
+                Left(g.broadside?"Longest chain     "+g.volleys[boat.id].best:g.race?"Completed "+boat.passed+" of 18 gates":g.rush?boat.score+" of 25 served":"Biggest delivery     "+boat.best+" / 6",l,y+178,22,dim);
+            }
+            if(g.online){
+                float remaining=Max(0,5-(T-enter));
+                Tag("BACK TO LOBBY IN "+CeilToInt(remaining)+"s",x,y+292,19,aqua);
+                Bar(x,y+322,281,4,remaining/5,aqua,1);
+                return;
             }
             Button("Rematch",l+149,y+302,295,66);Button("Setup",l+435,y+302,232,66);Button("Home",l+693,y+302,232,66);
         }
@@ -425,6 +500,17 @@ namespace Regatta
                         }
                     }
                     break;
+            }
+            if(g.online&&g.partyQuit&&g.page!=Page.Results){
+                float x=W*.5f,y=H*.5f;
+                Plate(x,y,W,H,shadow,0);
+                Plate(x,y,522,206,navy,10);
+                Label("LEAVE THE MATCH?",x,y-52,41,frost);
+                Tag("The match is still live.",x,y-6,18,dim);
+                Keycap("ESC",x-178,y+52,48);
+                Left("Keep playing",x-142,y+52,17,acid);
+                Keycap("ENTER",x+73,y+52,74);
+                Left("Leave",x+124,y+52,17,frost);
             }
             for(int i=cursor;i<pool.Count;i++)if(pool[i].gameObject.activeSelf)pool[i].gameObject.SetActive(false);
         }

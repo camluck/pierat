@@ -17,7 +17,7 @@ namespace Regatta
         // once rather than rebuilding every angle for every boat at 120 Hz.
         static class RampLines
         {
-            public static readonly Vector3[] Forward=System.Array.ConvertAll(SeaLanes.Ramps,r=>Course.Dir(r.yaw));
+            public static Vector3[] Forward=>SeaLanes.Directions;
         }
 
         Vector3 destination;
@@ -112,18 +112,19 @@ namespace Regatta
         // intersects solid land if targeted directly from the inner basin.
         bool RunChannel(Skiff b,RaceDirector g)
         {
+            bool capture=g.rule==2;
             if(cut<0){
                 if(g.time<nextRoute || g.left<2)return false;
                 nextRoute=g.time+.76f+Sample()*.65f;
                 bool hurt=b.hp<49;
                 bool duel=g.boats.Length==2;
-                float best=duel?(hurt?95:52):(hurt?170:134);
-                if(!hurt && quarry && quarry.dead<=0 && quarry.hp<30 && Course.Dist(quarry.p,b.p)<28)return false;
+                float best=capture?float.PositiveInfinity:duel?(hurt?95:52):(hurt?170:134);
+                if(!capture && !hurt && quarry && quarry.dead<=0 && quarry.hp<30 && Course.Dist(quarry.p,b.p)<28)return false;
                 for(int i=0;i<SeaLanes.Cuts.Length;i++){
-                    if(!g.CutReady(b.id,i))continue;
+                    if(!g.CutReady(b.id,i)||(capture&&g.portOwner[i]==b.id))continue;
                     var center=SeaLanes.Cuts[i];
                     var axis=Vector3.Cross(center.normalized,Vector3.up);
-                    bool featured=g.FeaturedCut==i;
+                    bool featured=g.rule==0&&g.FeaturedCut==i;
                     int inbound=0;
                     foreach(var other in g.boats)
                         if(other!=b && other.bot!=null && other.bot.cut==i && other.dead<=0)inbound++;
@@ -137,6 +138,7 @@ namespace Regatta
                         if(approach.magnitude>25*g.left-22)continue;
                         float cost=Cost(b,entry)+crowd+19*(1-Vector3.Dot(approach.normalized,dir));
                         if(featured)cost-=duel?18:58;
+                        if(capture&&g.portOwner[i]>=0)cost-=19;
                         if(cost>=best)continue;
                         best=cost;cut=i;run=dir;
                         routeUntil=g.time+3.2f+approach.magnitude/19;
@@ -155,7 +157,7 @@ namespace Regatta
             // Steer clear of the far shoulder before peeling away. Some runs
             // continue straight onto the outer rail and into the next channel.
             if(g.time>=routeUntil || (scored && (along>(linking?68:23) || across>15)) || (linedUp && !scored && along>8)){
-                cut=-1;nextRoute=g.time+(scored?6.4f:2.2f)+Sample()*3.2f;
+                cut=-1;nextRoute=g.time+(capture?.14f+Sample()*.31f:(scored?6.4f:2.2f)+Sample()*3.2f);
                 return false;
             }
             if(!linedUp && ((along<-21 && along>-46 && across<10) || (along<0 && across<5)))
@@ -167,13 +169,45 @@ namespace Regatta
             return true;
         }
 
+        // The boat carrying the crown tries to break the line of fire.
+        // Other skippers vary their interception angle by leading the runner.
+        void ChaseCrown(Skiff b,RaceDirector g)
+        {
+            cut=-1;
+            if(g.crownId!=b.id){
+                quarry=g.boats[g.crownId];
+                var speed=Course.Flat(quarry.rb.linearVelocity);
+                float lead=Clamp(Course.Dist(b.p,quarry.p)/(29+8*(b.id%3)),.06f,1.6f);
+                destination=Vector3.ClampMagnitude(Course.Flat(quarry.p)+speed*lead,Course.radius-7);
+                peelUntil=0;
+                return;
+            }
+            quarry=null;
+            if(g.time>=peelUntil || Course.Dist(b.p,peelPoint)<10){
+                var origin=Course.Flat(b.p);
+                float best=float.NegativeInfinity;
+                for(int i=0;i<12;i++){
+                    var heading=Course.Dir(i*30);
+                    var target=Vector3.ClampMagnitude(origin+heading*51,Course.radius-22);
+                    float escape=132;
+                    foreach(var other in g.boats)
+                        if(other!=b&&other.dead<=0)escape=Min(escape,Course.Dist(target,other.p));
+                    float value=escape+Vector3.Dot(b.f,heading)*18+Course.Dist(origin,target)*.67f;
+                    if(value>best){best=value;peelPoint=target;}
+                }
+                peelUntil=g.time+1.2f+Sample()*.57f;
+            }
+            destination=peelPoint;
+        }
+
         // A pass has three beats: pick a lane, cross a rival's bow, then
         // break clear. Give the other skipper a chance to turn and retaliate.
         void PickPass(Skiff b,RaceDirector g)
         {
             // Sail the open channel before cutting across. Human pilots can
             // leave their lane or boost early and still be attacked normally.
-            if(g.time<4.2f){
+            if(g.rule==1&&g.crownId>=0){ChaseCrown(b,g);return;}
+            if(g.time<(g.rule==2?.65f:4.2f)){
                 quarry=g.Opposite(b.id);
                 destination=RaceDirector.LaunchPoint(b.id);
                 destination.z*=-.45f;
@@ -181,7 +215,7 @@ namespace Regatta
                 return;
             }
             if(g.time<peelUntil){destination=peelPoint;return;}
-            if(RunChannel(b,g))return;
+            if(g.rule!=1&&RunChannel(b,g))return;
             if(!quarry || quarry.dead>0 || quarry.guard>0 || g.time>=chaseUntil) {
                 float best=float.PositiveInfinity;
                 int lead=0;
@@ -472,7 +506,7 @@ namespace Regatta
                 triggerDelay=.5f;
                 if(g.broadside){
                     nextPie=.84f+.19f*(b.id%5);nextBurst=3+.21f*(b.id%4);
-                    nextRoute=g.time+(g.time<1?6.8f+(b.id*3%7)*.88f:1.25f+Sample()*2.4f);
+                    nextRoute=g.time+(g.rule==2?.45f:g.time<1?6.8f+(b.id*3%7)*.88f:1.25f+Sample()*2.4f);
                 }
             }
             var h=new Helm();
@@ -490,7 +524,7 @@ namespace Regatta
                         var radial=SeaLanes.Cuts[cut].normalized;
                         int step=Vector3.Dot(run,Vector3.Cross(radial,Vector3.up))>0?1:-1;
                         int next=(cut+step+SeaLanes.Cuts.Length)%SeaLanes.Cuts.Length;
-                        if(g.CutReady(b.id,next)){
+                        if(g.CutReady(b.id,next)&&(g.rule!=2||g.portOwner[next]!=b.id)){
                             run=-radial;
                             cut=next;linedUp=true;routeUntil=g.time+8;
                         }

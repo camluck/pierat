@@ -38,6 +38,7 @@ Shader "Regatta/Hull"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
             half4 _Tint;
+            float _ArenaTheme;
 
             struct InputData
             {
@@ -56,6 +57,7 @@ Shader "Regatta/Hull"
                 float2 grain : TEXCOORD3;
                 SHADOW_COORDS(4)
                 UNITY_FOG_COORDS(5)
+                half enamel : TEXCOORD6;
             };
 
             Surface vert(InputData v)
@@ -67,6 +69,7 @@ Shader "Regatta/Hull"
                 o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
                 o.normal=UnityObjectToWorldNormal(v.normal);
                 o.pigment=prLinear(v.color.rgb)*_Tint.rgb;
+                o.enamel=step(1.5,_ArenaTheme)*step(abs(v.color.a-.502),.0018);
                 o.grain=float2(v.vertex.x+.42*v.vertex.z,v.vertex.y-.65*v.vertex.z);
                 TRANSFER_SHADOW(o);
                 UNITY_TRANSFER_FOG(o,o.pos);
@@ -120,6 +123,7 @@ Shader "Regatta/Hull"
                 float edge=smoothstep(.79,.987,fres);
                 paint*=lerp(float3(1,1,1),float3(.38,.45,.66),edge*(1.-.42*open));
                 paint*=lerp(float3(.52,.75,.86),float3(1,1,1),smoothstep(-.05,.36,i.world.y));
+                paint=lerp(paint,1.15*i.pigment+.015,i.enamel);
                 half4 result=half4(paint,1);
                 UNITY_APPLY_FOG(i.fogCoord,result);
                 return result;

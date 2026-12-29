@@ -112,6 +112,20 @@ namespace Regatta
                 Goal(Vector3.zero, 0);
                 Pilots(null);
             }
+            // Match the two harbour palettes to their skies. Key lights stay
+            // high enough for the drivers and moving shadows to read clearly.
+            Shader.SetGlobalFloat("_ArenaTheme", Course.Theme);
+            if(Course.Theme==2){
+                key.transform.rotation=Quaternion.LookRotation(new Vector3(-.28f,-.82f,-.57f));
+                key.color=new Color(.77f,.83f,1f);
+                RenderSettings.fogColor=new Color(.42f,.22f,.69f);
+                RenderSettings.fogDensity=.0023f;
+            }else if(Course.Theme==3){
+                key.transform.rotation=Quaternion.LookRotation(new Vector3(-.44f,-.69f,-.73f));
+                key.color=new Color(1f,.78f,.59f);
+                RenderSettings.fogColor=new Color(1f,.49f,.36f);
+                RenderSettings.fogDensity=.0021f;
+            }
             Shader.SetGlobalVector("_TradeSun", -key.transform.forward);
         }
 
