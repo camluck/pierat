@@ -191,12 +191,13 @@ namespace Regatta
         void Home(){
             float x=W*.055f,y=H*.5f;
             // Compose the pilot as full bleed key art against a fixed left panel.
-            float iw=Max(W*1.17f,H*1.87f),ih=iw*9/16;
-            Picture(title,W-iw*.5f,y+ih*.032f+Sin(T*.5f)*2,iw,ih);
+            float iw=Max(W,H*16/9),ih=iw*9/16;
+            Picture(title,W-iw*.5f,y,iw,ih);
             Stamp("facade",W*.5f,y,W,H);
             float width=Min(W*.303f,500);
             Stamp("mark",x+width*.53f,y-241,width*1.085f,width*.287f);
-            Left("B O M B   B R I G A D E",x+6,y-163,22,acid);
+            Left("H O T   P I E",x+6,y-161,33,gold,true);
+            if(g.hotPie)Left("Hit a carrier. Deliver for double.",x+6,y-109,20,cream);
             float mid=x+width*.5f;
             Button("Play "+Mode,mid,y-29,width,76,null,36);
             Button("Match setup",mid,y+59,width,72,null,32);
@@ -214,7 +215,7 @@ namespace Regatta
                 RecordBadge(W-198,H-65,choice==4);
             }
         }
-        string Mission=>g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
+        string Mission=>g.hotPie?"Deliver hot pies for twice the points.":g.race?"Clear all nine gates twice. Finish first.":g.rush?"Deliver 25 pies in 60 seconds.":g.practice?"All weapons and endless boost. R resets.":"Feed the fish the most pies in two minutes.";
         void SettingBack(Texture2D picture){
             if(picture!=null)Backdrop(picture);
             Stamp("veil",W/2,H/2,W,H);
@@ -242,8 +243,8 @@ namespace Regatta
             Plate(W/2,H/2,W,H,C(3,16,31,238),0);
             float x=W/2,y=H/2,l=x-554;
             Section("PILOT GUIDE",l,y-341);
-            Left(g.race?"RACE THROUGH THE GATES":g.practice?"FREE PLAY":"COLLECT. STEAL. DELIVER.",l,y-284,57,frost,true);
-            Left(g.race?"Cross nine gates in order on each lap. Hit the mint rails for a fast route along the outside.":g.practice?Mission:"Carry up to six pies. Cross the gold ring to score. Every 10 damage spills a pie.",l,y-220,21,dim);
+            Left(g.hotPie?"STEAL THE HEAT":g.race?"RACE THROUGH THE GATES":g.practice?"FREE PLAY":"COLLECT. STEAL. DELIVER.",l,y-284,57,frost,true);
+            Left(g.hotPie?"Carry pies. Hit another carrier for 10+ damage. Feed the fish within 8 seconds for double.":g.race?"Cross nine gates in order on each lap. Hit the mint rails for a fast route along the outside.":g.practice?Mission:"Carry up to six pies. Cross the gold ring to score. Every 10 damage spills a pie.",l,y-220,21,dim);
             string[] controls={"ACTION","Throttle / reverse","Turn / air steer","Boost / slide","Jump / dodge","Fire / switch","Rear / target cam"};
             string[] one={"PILOT ONE","W   /   S","A   /   D","Shift   /   E","Space twice","F   /   Q","C   /   V"};
             string[] two={"PILOT TWO","Up   /   Down","Left   /   Right","Slash   /   Period","Comma twice","M   /   N","B   /   J"};
@@ -256,9 +257,15 @@ namespace Regatta
                 Left(two[i],l+568,h,z,i==0?aqua:frost);
                 Left(pad[i],l+894,h,z,i==0?aqua:frost);
             }
+            if(g.hotPie){
+                Left("Heat",l,y+184,19,gold);Left("A solid hit lights your whole load. Your next hit cannot extend the timer.",l+120,y+184,19,frost);
+                Left("Counter",l,y+218,19,gold);Left("A hit for 10 or more spills pies and cools your load. Watch for flaming rivals.",l+120,y+218,19,frost);
+                Left("Score",l,y+252,19,gold);Left("Bank up to six pies at once. Hot pies score two each. Cold pies score one.",l+120,y+252,19,frost);
+            }else{
             Left("Boost",l,y+184,19,acid);Left("Drive through a mint swirl for a burst. Hold boost for manual thrust.",l+97,y+184,19,frost);
             Left("Grind",l,y+218,19,acid);Left("Line up with a raised rail at speed. Steer and jump to launch in that direction.",l+97,y+218,19,frost);
             Left("Slide",l,y+252,19,acid);Left("Hold through a turn, then release under throttle for a burst.",l+97,y+252,19,frost);
+            }
             Button("Back",l+104,y+332,207,60,null,27);
         }
         void Pause(){
@@ -364,7 +371,7 @@ namespace Regatta
             Section("MATCH RESULTS",l,y-337);
             Left(result,l,y-275,65,frost,true);
             Right(Stage+"    /    "+Mode+"    /    "+Clock(g.time),x+530,y-259,19,dim);
-            string[] names={"PILOT",g.race?"GATES":"SERVED","HITS","STEALS","SUNK"};
+            string[] names={"PILOT",g.hotPie?"POINTS":g.race?"GATES":"SERVED","HITS","STEALS",g.hotPie?"HEAT BONUS":"SUNK"};
             float[] pos={-410,-128,68,270,465};
             for(int i=0;i<5;i++)Tag(names[i],x+pos[i],y-183,16,aqua);
             foreach(var boat in g.boats){
@@ -373,7 +380,7 @@ namespace Regatta
                 Plate(l+4,r,5,42,boat.color,0);
                 Label(""+(n+1),l+41,r-1,24,dim);
                 Left(boat.nick,l+97,r,20,frost);
-                Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+boat.hits,x+pos[2],r,20,frost);Tag(""+boat.stolen,x+pos[3],r,20,frost);Tag(""+boat.sunk,x+pos[4],r,20,frost);
+                Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+boat.hits,x+pos[2],r,20,frost);Tag(""+boat.stolen,x+pos[3],r,20,frost);Tag(""+(g.hotPie?"+"+g.Bonus(boat):boat.sunk.ToString()),x+pos[4],r,20,frost);
             }
             if(g.boats.Length<6){
                 var boat=g.boats[0];

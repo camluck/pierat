@@ -11,7 +11,7 @@ namespace Regatta
         public Handling tune;
         public static string[] crew={"You","Skiff","Pickle","Scamp","Jelly","Miso","Blitz","Toast"};
         public static Color[] livery={new Color32(255,196,25,255),new Color32(74,203,255,255),new Color32(79,235,145,255),new Color32(255,106,57,255),new Color32(250,99,177,255),new Color32(191,151,255,255),new Color32(251,56,70,255),new Color32(255,233,144,255)};
-        public static string[] modes={"Bot Brawl","Solo Rush","Circuit","Free Play"};
+        public static string[] modes={"Hot Pie","Solo Rush","Circuit","Free Play"};
         public Page page;
         public Skiff[] boats;
         public TideLook look;
@@ -78,6 +78,7 @@ namespace Regatta
         }
         void OnDestroy(){Time.timeScale=1;Cursor.visible=true;}
         void Release(){
+            ResetOven();
             if(match){sound.End(fx);match.SetActive(false);course.Dispose();Destroy(match);fx=null;}
             drops.Clear();shots.Clear();System.Array.Clear(ramAgain,0,64);foyer.SetActive(true);
         }
@@ -105,6 +106,7 @@ namespace Regatta
             for(int i=0;i<boats.Length;i++){
                 var go=new GameObject();go.transform.SetParent(match.transform,false);
                 var b=boats[i]=go.AddComponent<Skiff>();b.Init(this,i);
+                if(hotPie)Outfit(b);
                 if(i<humans)views[i]=new Chase(match.transform,i,humans);
             }
             views[0].cam.gameObject.AddComponent<AudioListener>();
@@ -173,8 +175,7 @@ namespace Regatta
             foreach(var b in boats){
                 if(b.dead>0)continue;
                 if(!race&&b.cargo>0&&Dist(goal,b.p)<range){
-                    int value=b.cargo;b.score+=value;b.best=Max(b.best,value);b.bleed=b.cargo=0;
-                    b.hp=Min(100,b.hp+value*4);bite=1;fx.Pop("bank",b.p+Vector3.up,b.id);b.Say("+"+value+"  Served!",1.4f);
+                    Serve(b);
                     if(rush&&b.score>=25){Finish();return;}
                 }else if(race&&AtGate(b)){
                     b.passed++;b.score=b.passed;fx.Pop("bank",b.p,b.id);
@@ -201,6 +202,7 @@ namespace Regatta
             fx.Pop(winner>=0&&winner<humans?"win":"lose",boats[0].p,0);SetPage(Page.Results);
         }
         void Collect(Skiff b,bool theft){
+            if(b.cargo==0)heatUntil[b.id]=0;
             b.cargo++;b.bleed=0;
             if(theft){b.stolen++;b.Say("Pie stolen!",.72f);}else if(b.cargo==6)b.Say("Full load!",1);
             fx.Pop("pie",b.p+Vector3.up,b.id);

@@ -62,7 +62,10 @@ namespace Regatta
         // little risk. No dogpiling, and don't chase a rat across the whole map.
         bool Intercept(Skiff b,RaceDirector g,Vector3 fish)
         {
-            if(g.time<6 || g.left<7 || b.cargo>1 || b.hp<39) {
+            bool duel=g.hotPie && b.cargo>0;
+            float home=Course.Dist(b.p,fish);
+            if(g.time<6 || g.left<(duel?home/19f+1f:7f) || (!duel && b.cargo>1) || b.hp<39 ||
+               (duel && (home<14 || g.HotLeft(b)>0))) {
                 quarry=null;
                 return false;
             }
@@ -72,20 +75,26 @@ namespace Regatta
                 nextHunt=g.time+1.3f+Sample()*1.6f;
                 float best=0;
                 foreach(var rival in g.boats) {
-                    if(rival==b || rival.dead>0 || rival.cargo<2 || rival.guard>0)continue;
+                    if(rival==b || rival.dead>0 || rival.cargo<(duel?1:2) || rival.guard>0)continue;
                     float d=Course.Dist(rival.p,b.p);
-                    if(d>40 || Course.Dist(rival.p,fish)<10f+.38f*d)continue;
+                    float bank=Course.Dist(rival.p,fish);
+                    bool prize=g.HotLeft(rival)>0;
+                    if(duel){
+                        // Cut across a delivery lane, never turn a six-pie
+                        // run around to hunt on the opposite side of the pool.
+                        if(d>(prize?47:35) || bank<Course.range || d+bank>home+(prize?35:18))continue;
+                    }else if(d>40 || bank<10f+.38f*d)continue;
                     bool marked=false;
                     foreach(var other in g.boats)
                         if(other.bot!=null && other.bot.quarry==rival && other.bot.chaseUntil>g.time)
                             {marked=true;break;}
                     if(marked)continue;
-                    float score=24f+rival.cargo*6f-Cost(b,rival.p);
+                    float score=24f+rival.cargo*6f-Cost(b,rival.p)+(prize?22:0);
                     if(score>best){ best=score; quarry=rival; }
                 }
                 if(quarry){
-                    chaseUntil=g.time+1.3f+Sample()*.92f;
-                    nextHunt=g.time+7.5f+(b.id%3)*2f+Sample()*3f;
+                    chaseUntil=g.time+(duel?.94f:1.3f)+Sample()*.92f;
+                    nextHunt=g.time+(duel?4.3f:7.5f)+(b.id%3)*2f+Sample()*3f;
                 }
             }
             if(!quarry)return false;
@@ -123,6 +132,12 @@ namespace Regatta
             var fish=forecast ? g.next : g.goal;
             float bank=Course.Dist(b.p,fish);
             float stop=Cost(b,fish);
+            if(g.HotLeft(b)>0) {
+                quarry=null;
+                destination=fish;
+                banking=true;
+                return;
+            }
             if(Intercept(b,g,fish))return;
             // Some skippers bank in pairs; greedy ones are worth hunting.
             int limit=b.hp<38?1:2+(b.id*3)%4;
@@ -232,7 +247,7 @@ namespace Regatta
             Skiff mark=null;
             float d=0, dot=0, bearing=0;
             foreach(var o in g.boats) {
-                if(o==b || o.dead>0 || Abs(o.p.y-b.p.y)>2.8f)continue;
+                if(o==b || o.dead>0 || Abs(o.p.y-b.p.y)>2.8f || g.hotPie && o.guard>0)continue;
                 if(!g.race && g.time<6 && o.bot==null && o.p.z<6f*Course.scale && Abs(o.p.x)<4.5f*Course.scale)continue;
                 Vector3 delta=Course.Flat(o.p-b.p);
                 float range=delta.magnitude;
@@ -240,11 +255,32 @@ namespace Regatta
                 float alignment=Vector3.Dot(delta,b.f)/range;
                 if(range>7f && alignment<.87f)continue;
                 float value=(g.race?(o.passed>=b.passed?2:0):o.cargo*1.4f)-range+.5f*alignment;
+                if(g.hotPie)value+=g.HotLeft(o)>0?14:o==quarry?6:0;
                 if(value<=best) continue;
                 best=value; mark=o; d=range; dot=alignment; bearing=Angle(b.f,delta);
             }
             if(mark==null)return false;
             int w=b.weapon;
+            if(g.hotPie){
+                if(b.active>0 || b.reel>0)return false;
+                bool Ready(int n)=>(b.rack&(1<<n))!=0 && b.ready[n]<=g.time;
+                int tool=d<6.6f && dot>-.06f && Ready(3)?3:
+                         d<6.4f && Ready(4)?4:
+                         d<6.1f && Ready(2)?2:
+                         d<8.3f && dot>.5f && Ready(0)?0:
+                         d>8 && dot>.94f && !banking && Ready(5)?5:
+                         d>5 && dot>.95f && Ready(1)?1:-1;
+                if(tool<0)return false;
+                if(tool!=w){
+                    if(switchDelay<=0){
+                        b.Equip(tool);switchDelay=.8f;triggerDelay=.11f+.07f*Sample();
+                    }
+                    return false;
+                }
+                if((tool==1 || tool==5) && !banking)error=Lerp(error,bearing,.39f);
+                triggerDelay=(tool==1?.48f:.64f)+.16f*Sample();
+                return true;
+            }
             if(switchDelay<=0) {
                 int next=w;
                 if(d<6.3f && dot<-.42f && (b.rack&4)!=0)next=2;

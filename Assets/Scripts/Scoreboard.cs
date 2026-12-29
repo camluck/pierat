@@ -34,6 +34,7 @@ namespace Regatta {
             Plate(x+p.x*unit,y-p.z*unit,d,d,gold,d*.5f);Plate(x+p.x*unit,y-p.z*unit,8,8,navy,4);
             foreach(var o in g.boats){
                 if(o==pilot||o.dead>0)continue;
+                if(g.HotLeft(o)>0)Plate(x+o.p.x*unit,y-o.p.z*unit,14,14,alarm,5,45);
                 Plate(x+o.p.x*unit,y-o.p.z*unit,9,9,navy,5);
                 Plate(x+o.p.x*unit,y-o.p.z*unit,6,6,o.color,4);
             }
@@ -76,7 +77,7 @@ namespace Regatta {
             foreach(var o in g.boats){if(o.score>b.score)position++;if(o.score==b.score)peers++;lead=Max(lead,o.score);}
             float x=w-160;
             Plate(x,56,260,62,scan,6);
-            Left(g.race?"GATES":"SERVED",x-111,56,15,dim);
+            Left(g.hotPie?"PTS":g.race?"GATES":"SERVED",x-111,56,15,dim);
             Label(g.race?b.passed%9+" / 9":g.rush?b.score+" / 25":""+b.score,x-12,53,32,frost);
             Plate(x+33,56,1,32,thin,0);
             string stat=g.race?"P"+position+" / "+g.boats.Length:g.solo?"BEST  "+b.best:peers>1&&position==1?"TIED":position==1?"LEAD":"TOP  "+lead;
@@ -84,7 +85,14 @@ namespace Regatta {
             if(!g.race){
                 Plate(x,109,260,38,scan,6);
                 Left("PIES   "+b.cargo+"/6",x-111,109,15,frost);
-                for(int i=0;i<6;i++)Cut(x-18+i*23,109,19,13,i<b.cargo?gold:ghost);
+                for(int i=0;i<6;i++)Cut(x-18+i*23,109,19,13,i<b.cargo?(g.HotLeft(b)>0?alarm:gold):ghost);
+                float heat=g.HotLeft(b);
+                if(heat>0){
+                    Cut(x,160,262,51,scan);
+                    Left("2x   HOT",x-107,153,23,gold,true);
+                    Right((b.cargo*2)+" PTS     "+heat.ToString("0.0")+"s",x+105,153,18,cream);
+                    Bar(x,176,211,6,heat/RaceDirector.HotDuration,heat<2?alarm:gold,1);
+                }
             }
         }
         void Gear(Skiff b,float w,float h,int i){
@@ -123,7 +131,7 @@ namespace Regatta {
                 Hint(i==0?"SPACE":",","Jump",107,75);
                 Hint(i==0?"V":"J","Target",236,31);
             }else if(g.practice||g.time<11){
-                string help=g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
+                string help=g.hotPie?g.HotLeft(b)>0?"Double points at the fish!":"Hit a carrier while carrying pies":g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
                 Plate(mid,y,g.practice?488:328,35,shadow,5);Tag(help,mid,y,16,frost);
             }
         }
@@ -154,6 +162,9 @@ namespace Regatta {
                     bool hide=false;for(int j=0;j<occupied;j++)if(box.Overlaps(tags[j])){hide=true;break;}
                     if(hide||Physics.Linecast(cam.transform.position,o.p+Vector3.up*3,1<<terrain))continue;
                     tags[occupied++]=box;
+                    if(g.HotLeft(o)>0){
+                        Plate(x,y,106,28,red,4);Tag(o.nick,x-16,y,14,frost);Label("2x",x+31,y-1,20,cream);continue;
+                    }
                     Plate(x,y,99,27,shadow,4);Tag(o.nick,x-12,y,14,o.color);Tag(""+(g.race?o.passed:o.cargo),x+32,y,14,frost);
                 }
                 Gear(b,w,h,i);
@@ -161,7 +172,7 @@ namespace Regatta {
                 if(g.page==Page.Grid){
                     float y=split?h*.329f:h*.285f;
                     Pop(g.practice?"FREE PLAY":""+Max(1,CeilToInt(g.countdown)),center,y,g.practice?51:92,Color.white);
-                    string objective=g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
+                    string objective=g.hotPie?"Hit a carrier with pies aboard for 2x":g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
                     Cut(center,ny,385,47,smoke);Tag(objective,center,ny,19,frost);
                 }else if(b.dead>0)Pop("BACK IN "+CeilToInt(b.dead),center,h*.318f,52,alarm);
                 else if(g.time<.65f)Pop("GO",center,h*.31f,78,acid);
@@ -169,6 +180,11 @@ namespace Regatta {
                     Cut(center,ny,188,42,smoke);
                     Label("WALL   "+CeilToInt(gap)+" m",center,ny-1,25,frost);
                     Mark("angle",center-71,ny,27,alarm,180);Mark("angle",center+71,ny,27,alarm);
+                }else if(g.HotLeft(b)>0){
+                    float heat=g.HotLeft(b);
+                    Cut(center,ny,266,42,smoke);
+                    Label("2x  SERVE    "+(b.cargo*2)+" PTS",center,ny-2,25,heat<2?Color.Lerp(cream,alarm,.5f+.5f*Sin(heat*16)):gold);
+                    Bar(center,ny+16,218,4,heat/RaceDirector.HotDuration,alarm,1);
                 }else if(b.currentTime>0){
                     Cut(center,ny,180,41,smoke);
                     Mark("current",center-63,ny-2,21,aqua);

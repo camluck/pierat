@@ -122,7 +122,31 @@ public static class HarborBuild
     }
 
     [MenuItem("Pie Rat/Build Mac %#j")]
-    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/PieRat-Surge-07.app");
+    public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/PieRat-HotPie.app");
+
+    // Run the standalone smoke suite on the actual Metal player. The input
+    // harness is opt-in so normal Build Mac and Build Web stay interactive.
+    [MenuItem("Pie Rat/Test Mac and capture frames")]
+    public static void TestMac()
+    {
+        BuildMac();
+        string app = Path.GetFullPath("Builds/PieRat-HotPie.app");
+        string output = Path.GetFullPath("Builds/HotPie-Trials");
+        Directory.CreateDirectory(output);
+        var start = new System.Diagnostics.ProcessStartInfo {
+            FileName = Path.Combine(app, "Contents/MacOS/" + PlayerSettings.productName),
+            Arguments = "-batchmode -hotpie-test -hotpie-capture -screen-width 1440 -screen-height 810 " +
+                "-trial-output \"" + output + "\" -logFile \"" + Path.Combine(output,"player.log") + "\"",
+            UseShellExecute = false
+        };
+        using (var player = System.Diagnostics.Process.Start(start)) {
+            if (!player.WaitForExit(120000))
+                throw new BuildFailedException("Standalone test timed out. Inspect " + output);
+            if (player.ExitCode != 0 || !File.Exists(Path.Combine(output, "HotPieTrial.txt")))
+                throw new BuildFailedException("Standalone tests failed. Inspect " + output);
+        }
+        Debug.Log("Tested Mac player and captured frames in " + output);
+    }
 
     [MenuItem("Pie Rat/Build Windows")]
     public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/PieRat.exe");

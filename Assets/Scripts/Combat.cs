@@ -27,7 +27,7 @@ namespace Regatta
             b.cargo-=count;b.lost+=count;
         }
         Vector3 upFan(int i)=>Dir(i*137.5f+time*179);
-        void Hurt(Skiff b,Skiff who,int damage,Vector3 kick,bool physicalContact=false){
+        void Hurt(Skiff b,Skiff who,int damage,Vector3 kick,bool physicalContact=false,int tool=-1,bool mutual=false){
             if(b.guard>0||b.dead>0)return;
             if(!physicalContact){
                 // Spread the hit over the mass centre and the facing side, keeping
@@ -40,10 +40,20 @@ namespace Regatta
             b.hp=Max(0,b.hp-damage);b.shock=1;b.impact=.65f;
             if(who!=null){who.hits++;who.flash=.7f;}
             if(!physicalContact)fx.Pop("hit",b.p+Vector3.up,b.id);
-            b.bleed+=damage;int count=b.hp==0?b.cargo:Min(b.cargo,b.bleed/10);
+            bool cooled=false;
+            if(hotPie){
+                if(damage>=SolidHit){
+                    int kind=physicalContact?6:who==null?7:tool>=0?tool:who.weapon;
+                    b.guard=.31f;
+                    b.Smack(kind,kick);
+                }
+                cooled=HeatExchange(b,who,damage,mutual);
+            }
+            if(!hotPie || damage>=SolidHit)b.bleed+=damage;
+            int count=b.hp==0?b.cargo:Min(b.cargo,b.bleed/10);
             b.bleed%=10;
-            if(count>0){Scatter(b,count,Flat(kick).normalized);b.Say("-"+count+"  Spilled!");}
-            if(who!=null)who.Say(b.hp==0?"Sunk "+b.nick+"!":count>0?count+" pies loose!":"Direct hit!",.8f);
+            if(count>0){Scatter(b,count,Flat(kick).normalized);b.Say("-"+count+(cooled?"  Heat lost!":"  Spilled!"));}
+            if(who!=null&&HotLeft(who)==0)who.Say(b.hp==0?"Sunk "+b.nick+"!":count>0?count+" pies loose!":"Direct hit!",.8f);
             if(b.hp==0){
                 if(who!=null)who.sunk++;
                 fx.Pop("sink",b.p,b.id);b.Down();
@@ -77,8 +87,9 @@ namespace Regatta
                 return Clamp(RoundToInt(damage*bonus*SmoothStep(.37f,1,InverseLerp(.24f,.53f,share))),1,38);
             }
             int toB=Debit(a,payment),toA=Debit(b,1-payment);
-            if(toB>0)Hurt(b,a,toB,dir,true);
-            if(toA>0)Hurt(a,b,toA,-dir,true);
+            bool mutual=hotPie && a.guard<=0 && b.guard<=0 && toA>=SolidHit && toB>=SolidHit;
+            if(toB>0)Hurt(b,a,toB,dir,true,mutual:mutual);
+            if(toA>0)Hurt(a,b,toA,-dir,true,mutual:mutual);
         }
         public void Fire(Skiff a){
             int n=a.weapon;
@@ -86,7 +97,7 @@ namespace Regatta
             Vector3 bow=a.f,top=a.p+Vector3.up;
             Vector3 aim=bow;float best=.886f;Skiff lockOn=null;
             foreach(var b in boats){
-                if(b==a||b.dead>0)continue;
+                if(b==a||b.dead>0||hotPie&&b.guard>0)continue;
                 Vector3 offset=b.p-a.p;
                 if(offset.magnitude>46)continue;
                 float dot=Vector3.Dot(bow,offset.normalized);
@@ -131,14 +142,14 @@ namespace Regatta
                     if(n==0&&(len>7.55f||dot<.47f)||n==3&&(len>5.65f||dot<-.15f)||n==2&&len>5.1f||n==4&&len>5.75f)continue;
                     if(Physics.Linecast(a.p+Vector3.up,b.p+Vector3.up,1<<terrain))continue;
                     bladeAgain[a.id,b.id]=time+(n==2?.42f:n==4?.26f:2);
-                    Hurt(b,a,n==0?20:n==3?26:n==2?17:10,Flat(diff).normalized*(n==4?1:n==2?10:15)+Vector3.up*(n==4?1:5));
+                    Hurt(b,a,n==0?20:n==3?26:n==2?17:10,Flat(diff).normalized*(n==4?1:n==2?10:hotPie&&n==0?21:15)+Vector3.up*(hotPie&&n==0?10:n==4?1:5));
                 }
             }
             for(int i=shots.Count-1;i>=0;i--){
                 var s=shots[i];var p=s.rb.position;bool clear=time-s.born>1.22f;
                 if(Physics.SphereCast(p,.46f,s.rb.linearVelocity.normalized,out var h,s.rb.linearVelocity.magnitude*dt+.1f,(1<<terrain)|(1<<hull))){
                     if(h.rigidbody&&h.rigidbody.TryGetComponent<Skiff>(out var other)){
-                        if(other!=s.owner){Hurt(other,s.owner,14,s.rb.linearVelocity.normalized*6+Vector3.up*2);clear=true;}
+                        if(other!=s.owner){Hurt(other,s.owner,14,s.rb.linearVelocity.normalized*6+Vector3.up*2,tool:1);clear=true;}
                     }else clear=true;
                 }
                 if(clear){Destroy(s.rb.gameObject);shots.RemoveAt(i);}
