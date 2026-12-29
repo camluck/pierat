@@ -83,6 +83,20 @@ namespace Regatta
             BuildUndertow();
             OpenPorts();
             BeginParty();
+            if(freeRide){
+                foreach(var item in course.items)item.tr.gameObject.SetActive(false);
+                course.items.Clear();
+                foreach(var trap in course.dangers){
+                    trap.arm.gameObject.SetActive(false);
+                    trap.warning.gameObject.SetActive(false);
+                }
+                OpenDrive();
+            }
+        }
+        void OpenDrive(){
+            priorBow[0]=boats[0].p;
+            takeoffs[0]=links[0]=0;railUntil[0]=launchReady[0]=-1;
+            for(int j=0;j<4;j++)due[0,j]=0;
         }
         Vector3 Rival(Skiff b){
             // Keep the camera on the same rival through a pass. A new hit
@@ -92,10 +106,10 @@ namespace Regatta
                 v.rival=boats[crownId];v.focus=time;
                 return v.rival.p;
             }
-            if(v.rival&&v.rival.dead<=0&&v.focus>time)return v.rival.p;
+            if(v.rival&&v.rival.dead<=0&&v.focus>time&&!Allies(b,v.rival))return v.rival.p;
             if(time<6 && v.last<0){
                 var across=Opposite(b.id);
-                if(across.dead<=0){
+                if(across.dead<=0&&!Allies(b,across)){
                     v.rival=across;v.focus=time+.3f;
                     return across.p;
                 }
@@ -103,7 +117,7 @@ namespace Regatta
             float best=float.MaxValue;
             v.rival=null;
             foreach(var o in boats){
-                if(o==b||o.dead>0)continue;
+                if(o==b||o.dead>0||Allies(b,o))continue;
                 var d=Flat(o.p-b.p);
                 float cost=d.magnitude-12*Vector3.Dot(b.f,d.normalized)+(o.guard>0?7:0);
                 if(cost<best){best=cost;v.rival=o;}
@@ -146,7 +160,7 @@ namespace Regatta
                 end=b.p+bearing*Clamp(Flat(aim.dir*aim.range).magnitude,4,48)+Vector3.up*.87f;
             float best=float.MaxValue;
             foreach(var o in boats){
-                if(o==b||o.dead>0||(pointer.HasValue?o!=aim.target:o.guard>0))continue;
+                if(o==b||o.dead>0||Allies(b,o)||(pointer.HasValue?o!=aim.target:o.guard>0))continue;
                 var d=Flat(o.p-b.p);float len=d.magnitude,dot=Vector3.Dot(d.normalized,bearing);
                 if(len>46||(!pointer.HasValue&&dot<.85f)||Physics.Linecast(from,o.p+Vector3.up,1<<terrain))continue;
                 float cost=len+(1-dot)*108;
@@ -161,6 +175,7 @@ namespace Regatta
             pie.localScale=Vector3.one*1.65f;
             flights.Add(new Pastry{owner=b,art=pie,origin=from,end=end,start=time,duration=Clamp(Dist(end,from)/55,.09f,.97f),aerial=b.p.y>=1.5f});
             b.cargo--;volleys[b.id].reload=time+.82f;
+            if(teamRun&&b.cargo==0)ClearRelay(b.id);
             b.rb.AddForce(-bearing*1.45f,ForceMode.VelocityChange);
             fx.Pop("punch",from,b.id);
         }
@@ -172,7 +187,7 @@ namespace Regatta
                 var delta=at-p.art.position;
                 var dir=Flat(p.end-p.origin).normalized;
                 bool stop=age>=1;
-                if(delta.sqrMagnitude>.000001f&&Physics.SphereCast(p.art.position,.8f,delta.normalized,out var hit,delta.magnitude,(1<<terrain)|(1<<hull))){
+                if(delta.sqrMagnitude>.000001f&&VolleyCast(p.owner,p.art.position,.8f,delta.normalized,delta.magnitude,out var hit)){
                     if(hit.rigidbody&&hit.rigidbody.TryGetComponent<Skiff>(out var rival)){
                         if(rival!=p.owner){
                             Hurt(rival,p.owner,23,dir*14+Vector3.up*7,false,8,p.aerial);

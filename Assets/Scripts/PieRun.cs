@@ -7,7 +7,7 @@ namespace Regatta
     public sealed partial class RaceDirector
     {
         public const int PieRule=3;
-        public bool pieRun=>broadside&&rule==PieRule;
+        public bool pieRun=>broadside&&(rule==PieRule||rule==TeamRule);
         public static int PieValue(int count)=>count==3?40:count*10;
         public Vector3 fishVelocity { get; private set; }
         Vector3 shoal,lead;
@@ -68,11 +68,18 @@ namespace Regatta
             foreach(var b in boats){
                 if(b.dead>0||b.hp<=0||b.cargo<=0||Dist(b.p,goal)>range)continue;
                 int count=b.cargo,points=PieValue(count);
+                bool relay=teamRun&&assistUntil[b.id]>time;
+                if(relay){
+                    int sender=helper[b.id];
+                    assists[sender]++;points+=5;
+                    boats[sender].Say("Assist   +5",1.15f);
+                }
+                if(teamRun)ClearRelay(b.id);
                 b.score+=points;portPoints[b.id]+=count;
                 b.cargo=b.bleed=0;
                 b.hp=Min(100,b.hp+count*4);
                 bite=1;fx.Pop("bank",b.p+Vector3.up,b.id);
-                b.Say(count==3?"Full tray!   +40":count==2?"Two served   +20":"Pie served   +10",1.22f);
+                b.Say(relay?"Relay!   +"+points:count==3?"Full tray!   +40":count==2?"Two served   +20":"Pie served   +10",1.22f);
             }
         }
         void PaintFeeding(float dt){

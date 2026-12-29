@@ -80,15 +80,17 @@ namespace Regatta
                 w.Write((ushort)b.hits);w.Write((ushort)b.sunk);w.Write((ushort)b.lost);w.Write((ushort)b.stolen);
                 w.Write(b.until);w.Write(b.until>time?b.notice??"":"");
                 w.Write(portPoints[i]);w.Write(railUntil[i]);
+                if(teamRun){w.Write((ushort)passes[i]);w.Write((ushort)assists[i]);w.Write(assistUntil[i]);w.Write(nextPass[i]);}
                 for(int j=0;j<4;j++)w.Write(due[i,j]);
                 w.Write((ushort)v.chain);w.Write((ushort)v.best);w.Write((ushort)v.points);
                 w.Write(v.last);w.Write(v.reload);w.Write(v.call??"");Vector(w,v.impact);
                 w.Write((sbyte)(v.rival?v.rival.id:-1));w.Write(v.focus);
             }
-            w.Write((ushort)(shots.Count+flights.Count+drops.Count));
+            w.Write((ushort)(shots.Count+flights.Count+drops.Count+relays.Count));
             foreach(var s in shots){w.Write((byte)0);Vector(w,s.rb.position);Vector(w,s.rb.linearVelocity);}
             foreach(var f in flights){w.Write((byte)1);Vector(w,f.art.position);}
             foreach(var d in drops){w.Write((byte)2);Vector(w,d.tr.position);}
+            foreach(var p in relays){w.Write((byte)(3+Team(p.from.id)));Vector(w,p.art.position);}
             w.Write((byte)events.Count);
             foreach(var e in events){w.Write(e.cue);Vector(w,e.p);w.Write((sbyte)e.id);}
             events.Clear();
@@ -144,6 +146,7 @@ namespace Regatta
                 b.hp=hp;b.hits=r.ReadUInt16();b.sunk=r.ReadUInt16();b.lost=r.ReadUInt16();b.stolen=r.ReadUInt16();
                 b.until=Scalar(r);b.notice=Label(r);
                 portPoints[i]=r.ReadInt32();railUntil[i]=Scalar(r);
+                if(teamRun){passes[i]=r.ReadUInt16();assists[i]=r.ReadUInt16();assistUntil[i]=Scalar(r);nextPass[i]=Scalar(r);}
                 for(int j=0;j<4;j++)due[i,j]=Scalar(r);
                 v.chain=r.ReadUInt16();v.best=r.ReadUInt16();v.points=r.ReadUInt16();
                 v.last=Scalar(r);v.reload=Scalar(r);v.call=Label(r);v.impact=Vector(r);
@@ -153,7 +156,7 @@ namespace Regatta
             int count=r.ReadByte();
             for(int k=0;k<count;k++)fx.Pop(Label(r),Vector(r),r.ReadSByte());
             if(page!=nextPage){
-                if(nextPage==Page.Results)fx.Pop(winner==Viewer?"win":"lose",boats[Viewer].p,Viewer);
+                if(nextPage==Page.Results)fx.Pop(winner==(teamRun?Team(Viewer):Viewer)?"win":"lose",boats[Viewer].p,Viewer);
                 SetPage(nextPage);
             }
             firstFrame=false;arrival=Time.realtimeSinceStartup;
@@ -172,7 +175,10 @@ namespace Regatta
                     props[i]=obj;
                 }
                 obj.tr.gameObject.SetActive(true);
-                if(!shot)obj.tr.localScale=Vector3.one*(kind==1?1.65f:1);
+                if(!shot){
+                    obj.tr.localScale=Vector3.one*(kind>=3?1.95f:kind==1?1.65f:1);
+                    if(teamRun)DressPass(obj.tr,kind-3);
+                }
                 var rot=shot&&direction.sqrMagnitude>.01f?Quaternion.LookRotation(direction):Quaternion.Euler(18,time*350,0);
                 obj.tr.SetPositionAndRotation(pos,rot);
             }

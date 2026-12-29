@@ -30,7 +30,11 @@ mergeInto(LibraryManager.library, {
   PieRat_ShowControls: function (combat, page, online) {
     if (window.showRaceKeys) window.showRaceKeys(page, online);
     var strip = document.getElementById('bindings');
-    if (strip) strip.classList.toggle('classic', !combat);
+    if (strip) {
+      strip.classList.toggle('classic', !combat);
+      strip.classList.toggle('freeride', combat === 2);
+      strip.classList.toggle('team', combat === 3);
+    }
   },
   PieRat_UnlockOnKey__deps: ['$WEBAudio'],
   PieRat_UnlockOnKey: function () {

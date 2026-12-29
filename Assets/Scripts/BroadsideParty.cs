@@ -7,15 +7,17 @@ namespace Regatta
     {
         // These variants share Broadside's controls, hull damage and 90-second
         // clock. Only the host settles hits, gate crossings and possession.
+        public const int FreeRule=5;
+        public bool freeRide=>broadside&&rule==FreeRule;
         public int rule;
-        public static readonly string[] RuleNames={"Broadside","Crown Chase","Port Royale","Pie Run"};
+        public static readonly string[] RuleNames={"Broadside","Crown Chase","Port Royale","Pie Run","Team Pie Run","Free Ride"};
         public string RuleName=>RuleNames[rule];
-        public string RuleBrief=>pieRun?"Feed the fish +10 per pie. Three pay +40.":rule==1?"Hit the crown holder. Keep it for +10/s.":
+        public string RuleBrief=>teamRun?"Pass with X. Feed within 6s for +5.":freeRide?"Unlimited boost. Drift, jump and ride the rails.":pieRun?"Feed the fish +10 per pie. Three pay +40.":rule==1?"Hit the crown holder. Keep it for +10/s.":
             rule==2?"Claim the four tunnels. Each pays +5/s.":"Deal damage, sink rivals and run the gold ring.";
-        public string RuleHint=>pieRun?"Carry pies through the fish’s gold ring":rule==1?(crownId<0?"First hit wins the crown":"Hold the crown for +10/s"):
+        public string RuleHint=>teamRun?"X passes one pie to the marked teammate":freeRide?"Release a slide on throttle to launch":pieRun?"Carry pies through the fish’s gold ring":rule==1?(crownId<0?"First hit wins the crown":"Hold the crown for +10/s"):
             rule==2?"Cross a ring to take its port":"Gold passage   +55    /    Repair";
         public string RuleStat=>pieRun?"PIES FED":rule==1?"CLAIMS":rule==2?"CAPTURES":"RING PTS";
-        public string RuleDetail=>pieRun?"Sail through the fish’s gold ring. Each pie pays 10 points. Bring three at once for 40.":rule==1?"First hit claims the crown. Hit the holder to steal it after 1s. Hold for +10/s.":
+        public string RuleDetail=>teamRun?"X passes a pie. Cross a pass to steal it. Feed within 6 seconds of a catch for +5.":freeRide?"No rivals or timer. Hold a turn with E, release to boost, then jump and dodge.":pieRun?"Sail through the fish’s gold ring. Each pie pays 10 points. Bring three at once for 40.":rule==1?"First hit claims the crown. Hit the holder to steal it after 1s. Hold for +10/s.":
             rule==2?"Cross a ring to fly your flag. Each port pays +5/s until stolen. Revisit after 6s.":
             "Score hull damage. Sinks add 25, air hits add 10. Take gold rings for 55 or blue for 20.";
 
@@ -30,7 +32,7 @@ namespace Regatta
             for(int i=0;i<portOwner.Length;i++)portOwner[i]=-1;
             System.Array.Clear(earnings,0,earnings.Length);
             if(pieRun)BeginFeeding();
-            else if(rule!=0)ports.BeginParty(this);
+            else if(rule==1||rule==2)ports.BeginParty(this);
         }
         bool ClaimCrown(Skiff a,Skiff b,bool sink){
             if(a.dead>0||a.hp<=0||a==b)return false;

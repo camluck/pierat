@@ -41,7 +41,11 @@ namespace Regatta {
                 float r=Max(4,o.r*unit*2.17f);
                 Plate(x+o.p.x*unit,y-o.p.z*unit,r,r,C(117,160,178,173),r*.48f);
             }
-            if(!g.race){
+            if(g.freeRide){
+                foreach(var r in SeaLanes.Ramps)
+                    Mark("angle",x+r.p.x*unit,y-r.p.z*unit,10,cream,90-r.yaw);
+                Plate(x,y,10,10,g.blowIn<2.25f?alarm:ice,5);
+            }else if(!g.race){
                 foreach(var it in g.course.items){
                     if(it.due>g.time)continue;
                     if(g.pieRun&&it.kind<0){
@@ -60,14 +64,21 @@ namespace Regatta {
             }else foreach(var v in Course.gates)Plate(x+v.x*unit,y-v.z*unit,6,6,ice,1,45);
             foreach(var jet in g.jets)Mark("current",x+jet.x*unit,y-jet.y*unit,jet.w>0?12:8,spray);
             if(g.broadside)PortChart(pilot,x,y,unit);
-            if(!g.pieRun){
+            if(!g.pieRun&&!g.freeRide){
                 var p=g.Target(pilot);float d=15+2*Sin(g.time*6);
                 Plate(x+p.x*unit,y-p.z*unit,d,d,gold,d*.5f);Plate(x+p.x*unit,y-p.z*unit,8,8,navy,4);
             }
             foreach(var o in g.boats){
                 if(o==pilot||o.dead>0)continue;
-                Plate(x+o.p.x*unit,y-o.p.z*unit,9,9,navy,5);
-                Plate(x+o.p.x*unit,y-o.p.z*unit,6,6,o.color,4);
+                if(g.teamRun){
+                    bool friendly=g.Team(o.id)==g.Team(pilot.id);
+                    float px=x+o.p.x*unit,py=y-o.p.z*unit;
+                    Plate(px,py,12,12,navy,friendly?6:1,friendly?0:45);
+                    Plate(px,py,8,8,RaceDirector.TeamColor(g.Team(o.id)),friendly?4:1,friendly?0:45);
+                }else{
+                    Plate(x+o.p.x*unit,y-o.p.z*unit,9,9,navy,5);
+                    Plate(x+o.p.x*unit,y-o.p.z*unit,6,6,o.color,4);
+                }
             }
             if(g.pieRun)FishChart(x,y,unit);
             float angle=Atan2(pilot.f.z,pilot.f.x)*Rad2Deg;
@@ -93,11 +104,29 @@ namespace Regatta {
             else Mark("vector",x,y+24,17,tone,-90);
             tags[occupied++]=new Rect(x-width*.5f-4,y-19,width+8,51);
         }
+        // Keep Tide on the left and Ember on the right for every pilot,
+        // including when two people share the same screen.
+        void TeamTotals(float x,float y){
+            Surface(x,y,240,60);
+            Plate(x,y,1,41,hudLine,0);
+            for(int team=0;team<2;team++){
+                float side=x+team*120-60;
+                Color inkColor=RaceDirector.TeamColor(team);
+                Tag(RaceDirector.TeamName(team).ToUpperInvariant(),side,y-16,14,inkColor);
+                Label(""+g.TeamScore(team),side,y+8,32,frost);
+                Plate(side,y+28,96,3,inkColor,1);
+            }
+        }
         void HeadingBar(Skiff b,float w,float h,bool warning){
             float mid=w*.5f;
             Color hull=b.hp<30?alarm:spray;
             Surface(132,51,216,58);
-            if(split)Left(b.nick+"   /   HULL",40,41,15,hudText);
+            if(g.teamRun){
+                int team=g.Team(b.id);
+                hull=b.hp<30?alarm:RaceDirector.TeamColor(team);
+                string who=split?"P"+(b.id+1):"HULL";
+                Left(RaceDirector.TeamName(team).ToUpperInvariant()+"   /   "+who,40,41,15,RaceDirector.TeamColor(team));
+            }else if(split)Left(b.nick+"   /   HULL",40,41,15,hudText);
             else{
                 Plate(46,41,10,10,b.color,2,45);
                 Left("HULL",61,41,15,hudText);
@@ -113,6 +142,7 @@ namespace Regatta {
             Tag(mode,mid,33,14,urgent?alarm:spray);
             Label(clock,mid,60,g.practice?28:40,urgent?alarm:frost);
             if(!g.race&&!g.practice)Bar(mid,84,164,3,g.left/(g.broadside?90f:g.rush?60f:120f),urgent?alarm:spray,1);
+            if(g.teamRun){TeamTotals(w-144,51);return;}
 
             int position=1,lead=0,peers=0;
             foreach(var o in g.boats){if(o.score>b.score)position++;if(o.score==b.score)peers++;lead=Max(lead,o.score);}
@@ -182,7 +212,78 @@ namespace Regatta {
                 Left("Jump",mid+151,y,15,frost);
             }else if(g.practice||g.time<8){
                 string help=g.broadside?(g.rule==0?"Grind into a ring for 20 extra points":g.RuleHint):g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
-                Plate(mid,y,g.practice?488:348,35,scan,5);Tag(help,mid,y,16,frost);
+                Plate(mid,y,g.practice?488:g.teamRun?436:348,35,scan,5);Tag(help,mid,y,16,frost);
+            }
+        }
+        // A new boat starts a new session. Quick resets and pauses keep
+        // the records, so a pilot can retry the same line from the start.
+        Skiff rideBoat;
+        float bestSpeed,bestAir,bestGrind;
+        void RideHud(Skiff b,float w,float h,bool warn){
+            if(rideBoat!=b){
+                rideBoat=b;bestSpeed=bestAir=bestGrind=0;
+            }
+            float kph=b.speed*3.6f;
+            bestSpeed=Max(bestSpeed,kph);
+            bestGrind=Max(bestGrind,b.grindMetres);
+            if(b.rail==0)bestAir=Max(bestAir,b.airTime);
+
+            Chart(b,121,119,190,warn);
+            float x=w-166,y=h-78,mid=w*.5f;
+            Surface(x,y,280,102);
+            Color tone=b.surge>0||b.currentTime>0?signal:b.boost?spray:frost;
+            Right(""+RoundToInt(kph),x-39,y-17,55,tone,true);
+            Left("KM/H",x-30,y-8,15,hudText);
+            Right("PEAK",x+120,y-29,13,spray);
+            Right(""+RoundToInt(bestSpeed),x+120,y-9,25,frost,true);
+            Bar(x,y+15,240,6,b.speed/(g.tune.limit+7),tone,12);
+            Left("FREE RIDE",x-120,y+32,14,spray);
+            Right(b.currentTime>0?"CURRENT":b.surge>0?"SURGE":b.boost?"BOOSTING":"BOOST READY",x+120,y+32,14,tone);
+
+            // Keep personal bests in the corner and reserve the center
+            // of the water for the next jump or steering decision.
+            Surface(149,y+12,246,78);
+            Left("BEST AIR",43,y-5,14,hudText);
+            Left("BEST GRIND",151,y-5,14,hudText);
+            Left(bestAir.ToString("0.00")+" s",43,y+24,29,frost,true);
+            Left(RoundToInt(bestGrind)+" m",151,y+24,29,frost,true);
+            Plate(132,y+12,1,46,hudLine,0);
+
+            string action=null;
+            float charge=-1;
+            var accent=spray;
+            if(b.rail!=0){
+                action="GRIND    "+RoundToInt(b.grindMetres)+" m";
+            }else if(b.slide){
+                bool ready=b.charge>.42f;
+                charge=b.charge/.42f;
+                action=ready?(b.cmd.gas>0?"RELEASE SLIDE":"ADD THROTTLE"):b.charge>0?"DRIFT":"STEER TO CHARGE";
+                if(ready)accent=signal;
+            }else if(!b.wet&&b.airTime>.12f){
+                action="AIR    "+b.airTime.ToString("0.00")+" s";
+            }else if(g.time<b.until){
+                action=b.notice;accent=signal;
+            }else if(warn){
+                action="WALL    "+CeilToInt(Max(0,radius-Flat(b.p).magnitude-2))+" m";accent=amber;
+            }else if(g.blowIn<RaceDirector.BlowWarning&&Flat(b.p).magnitude<32){
+                action="BLOWHOLE    "+g.blowIn.ToString("0.0")+" s";accent=amber;
+            }
+            if(!string.IsNullOrEmpty(action)){
+                float cy=h-120;
+                Plate(mid,cy,Clamp(action.Length*12+52,216,476),44,scan,7);
+                Label(action,mid,cy-(charge>=0?5:2),24,accent);
+                if(charge>=0)Bar(mid,cy+13,172,4,charge,accent,1);
+            }
+            if(!g.hints)return;
+            string hint=b.rail!=0?"Steer + Space to jump off the rail":
+                !b.wet&&b.airTime>.2f?(b.canDodge?"Steer + Space to dodge":"Level out for a clean landing"):
+                b.slide?"Hold W and release E when the bar fills":
+                g.time<5?"WASD   Drive      Shift   Boost      Space   Jump":
+                g.time<10?"Hold E through a turn, then release on the gas":
+                g.time<15?"R   Reset boat      H   Hide hints      Esc   Pause":null;
+            if(hint!=null){
+                Plate(mid,h-45,Max(345,hint.Length*9+36),37,scan,6);
+                Tag(hint,mid,h-45,16,frost);
             }
         }
         void Hud(){
@@ -197,17 +298,23 @@ namespace Regatta {
                 float gap=Max(0,radius-Flat(b.p).magnitude-2);
                 float closing=Vector3.Dot(Flat(b.p).normalized,Flat(b.velocity));
                 bool warn=closing>4&&gap<closing*1.08f&&g.page==Page.Run&&b.rail==0;
+                if(g.freeRide){RideHud(b,w,h,warn);continue;}
                 HeadingBar(b,w,h,warn);
                 occupied=0;
-                float leftDepth=split?90:g.broadside?340:264;
+                float leftDepth=split?90:g.teamRun?374:g.broadside?340:264;
                 Claim(132,leftDepth*.5f,248,leftDepth);
                 Claim(center,45,198,90);
                 Claim(w-144,g.broadside?42:62,284,g.broadside?84:124);
-                if(g.broadside&&split)Claim(center+222,52,230,74);
+                if(g.broadside&&split)Claim(center+222,g.teamRun?69:52,230,g.teamRun?108:74);
+                Skiff receiver=null;
                 if(g.broadside&&g.page==Page.Run){
                     if(g.time>=.65f&&b.dead<=0){
                         Vector2 aim=b.cmd.pointing?b.cmd.cursor:(Vector2)cam.WorldToViewportPoint(b.p+Vector3.up+b.sight.dir*b.sight.range);
                         Claim(aim.x*w,(1-aim.y)*h,66,66);
+                    }
+                    if(g.teamRun&&b.dead<=0&&b.cargo>0){
+                        receiver=g.Receiver(b);
+                        if(receiver)PassGuide(b,receiver,cam,w,h);
                     }
                     Fight(b,cam,w,h);PortGuide(b,cam,w,h);
                 }
@@ -215,15 +322,28 @@ namespace Regatta {
                     Beacon(b,cam,g.Target(b),w,h,false);if(!g.race&&g.move<=6)Beacon(b,cam,g.next,w,h,true);
                 }
                 foreach(var o in g.boats){
-                    if(o==b||o.dead>0)continue;
+                    if(o==b||o==receiver||o.dead>0)continue;
                     var q=cam.WorldToViewportPoint(o.transform.position+Vector3.up*4.1f);
-                    if(q.z<2||q.z>46||q.x<.075f||q.x>.925f||q.y<.22f||q.y>.78f)continue;
+                    bool ally=g.teamRun&&g.Team(o.id)==g.Team(b.id);
+                    if(q.z<2||q.z>(ally?90:46)||q.x<.075f||q.x>.925f||q.y<.22f||q.y>.78f)continue;
                     float x=q.x*w,y=(1-q.y)*h;
                     if(y<153&&x>w-320||!split&&x<245&&y<290||Abs(x-center)<90&&y>h*.33f)continue;
                     float tagWidth=g.online?Max(112,18+o.nick.Length*11):98;
+                    if(g.teamRun)tagWidth+=56;
+                    if(x<tagWidth*.5f+7||x>w-tagWidth*.5f-7)continue;
                     if(y>h-166&&x<328+tagWidth*.5f||y>h-131&&x>w-278-tagWidth*.5f)continue;
                     if(Physics.Linecast(cam.transform.position,o.p+Vector3.up*3,1<<terrain)||!Claim(x,y,tagWidth+8,36))continue;
                     if(g.broadside){
+                        if(g.teamRun){
+                            Color tint=RaceDirector.TeamColor(g.Team(o.id));
+                            Plate(x,y,tagWidth,33,scan,6);
+                            Plate(x-tagWidth*.5f+15,y-3,10,10,tint,ally?5:1,ally?0:45);
+                            Tag(o.nick,x-8,y-3,o.nick.Length>10?13:15,tint);
+                            Icon("pie",x+tagWidth*.5f-31,y-3,21);
+                            Label(""+o.cargo,x+tagWidth*.5f-13,y-4,18,frost);
+                            Bar(x,y+10,tagWidth-24,3,o.hp*.01f,tint,1);
+                            continue;
+                        }
                         bool crown=g.rule==1&&g.crownId==o.id;
                         Plate(x,y,tagWidth,31,scan,5);
                         Tag(o.nick,x,y-3,o.nick.Length>10?13:15,crown?gold:o.guard>.22f?ice:frost);
@@ -238,7 +358,8 @@ namespace Regatta {
                     float y=split?h*.329f:h*.285f;
                     Pop(g.practice?"FREE PLAY":""+Max(1,CeilToInt(g.countdown)),center,y,g.practice?51:92,Color.white);
                     string objective=g.broadside?(g.rule==0?"Sink +25    /    Air +10    /    Gold ring +55":g.RuleBrief):g.rush?"Deliver 25 pies in 60 seconds":g.race?"Clear nine gates twice":g.practice?"R resets your boat":"Collect pies and feed the fish";
-                    Plate(center,ny,g.broadside?472:385,46,scan,7);Tag(objective,center,ny,18,frost);
+                    if(g.teamRun)objective=(i==0?"X":"U")+"   Pass a pie       /       Feed the fish within 6s for +5";
+                    Plate(center,ny,g.teamRun?544:g.broadside?472:385,46,scan,7);Tag(objective,center,ny,18,frost);
                 }else if(b.dead>0)Pop("BACK IN "+CeilToInt(b.dead),center,h*.318f,52,alarm);
                 else if(g.time<.65f)Pop("GO",center,h*.31f,70,signal);
                 else if(warn){

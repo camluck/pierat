@@ -8,6 +8,17 @@ namespace Regatta {
             float wait=g.volleys[b.id].reload-g.time;
             float load=1-Clamp01((b.ready[1]-g.time)/Skiff.cooldown[1]);
             Plate(171,y,294,42,scan,6);
+            if(g.teamRun){
+                Control(primary?"LMB":"L",55,y,42);
+                Left("Shoot",82,y-3,14,frost);
+                Bar(103,y+11,44,3,load,load<1?amber:spray,1);
+                Control(primary?"RMB":"K",153,y,42);
+                Left("Throw",180,y-3,14,b.cargo>0?frost:hudText);
+                Bar(202,y+11,44,3,b.cargo>0?1-wait/.82f:0,amber,1);
+                Control(primary?"X":"U",250,y,27);
+                Left("Pass",270,y,14,b.cargo>0?RaceDirector.TeamColor(g.Team(b.id)):hudText);
+                return;
+            }
             Control(primary?"LMB":"L",58,y,48);
             Left("Shoot",92,y-3,15,frost);
             Bar(115,y+11,46,3,load,load<1?amber:spray,1);
@@ -24,6 +35,36 @@ namespace Regatta {
                 else Plate(dx,y,17,7,ghost,3);
             }
             if(wait>0)Bar(264,y+16,80,3,1-wait/.82f,amber,1);
+        }
+        // Preserve the pass target even while a pilot is looking at the fish.
+        // Move the prompt to a camera-relative bearing when the receiver is off
+        // screen or close to the reticle. Keep the steering line unobstructed.
+        void PassGuide(Skiff b,Skiff to,Camera cam,float w,float h){
+            float width=Max(202,138+12*to.nick.Length),half=width*.5f;
+            var tint=RaceDirector.TeamColor(g.Team(to.id));
+            var p=cam.WorldToViewportPoint(to.p+Vector3.up*5.25f);
+            float x=p.x*w,y=(1-p.y)*h-18;
+            bool onScreen=p.z>2&&x>half+18&&x<w-half-18&&y>94&&y<h*.64f
+                &&!(Abs(x-w*.5f)<half+38&&y>h*.33f)
+                &&Claim(x,y+6,width+14,58);
+            if(!onScreen){
+                x=w-24-half;y=115;
+                if(!Claim(x,y,width+14,48)){y+=54;Claim(x,y,width+14,48);}
+            }
+            Plate(x,y,width,38,tint,7);
+            Plate(x,y,width-4,34,scan,6);
+            float l=x-half;
+            Plate(l+20,y,24,24,tint,4);
+            Tag(b.id==g.Viewer?"X":"U",l+20,y,15,navy);
+            Left("PASS",l+39,y-1,17,tint,true);
+            Left(to.nick,l+82,y,to.nick.Length>10?13:15,frost);
+            if(onScreen){
+                Right(RoundToInt(Course.Dist(b.p,to.p))+" m",x+half-12,y,16,tint,true);
+                Mark("vector",x,y+27,19,tint,-90);
+            }else{
+                Vector3 local=cam.transform.InverseTransformDirection(Course.Flat(to.p-b.p));
+                Mark("vector",x+half-21,y,21,tint,Atan2(local.z,local.x)*Rad2Deg);
+            }
         }
         void Sight(Skiff b,Camera cam,float w,float h){
             if(b.dead>0||(!b.cmd.pointing&&b.cmd.rear))return;

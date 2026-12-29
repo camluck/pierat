@@ -16,6 +16,9 @@ namespace Regatta
         public float dead,fuel,speed,guard,charge,shock,flash,contact,impact,reel,active;
         public float[] ready=new float[6];
         public bool wet,boost,slide,canDodge,lockCam,snap;
+        public bool dodging=>flip>0;
+        public float surge=>Max(0,spin);
+        public float airTime=>rail==0&&!wet?freeFall:0;
         public int rail;
         public int currents {get;private set;}
         public float currentTime {get;private set;}
@@ -67,6 +70,7 @@ namespace Regatta
         public void ApplyInput(Helm input){
             if(dead>0)return;
             if(input.change==0)input.change=cmd.change;
+            input.pass|=cmd.pass;
             if(input.shootDown){
                 shotUntil=g.time+PressWindow;
                 pressedShot=input.pointing?input.cursor:(Vector2?)null;
@@ -180,10 +184,12 @@ namespace Regatta
         }
         public void Spawn(bool revive=true){
             if(g.broadside)ClearInput();
+            if(g.teamRun)g.ClearRelay(id);
             Vector3 start=starts[id],dir=Dir((new float[]{0,-2,2,26,-26,180,180,180})[id]);
             if(g.broadside){
-                dir=id%2==0?Vector3.forward:Vector3.back;
-                start=revive?g.Reentry(this,out dir):RaceDirector.LaunchPoint(id);
+                int lane=g.teamRun?g.TeamLane(id):id;
+                dir=lane%2==0?Vector3.forward:Vector3.back;
+                start=revive?g.Reentry(this,out dir):RaceDirector.LaunchPoint(lane);
                 if(revive && bot!=null)bot=new Bot();
                 elastic.Reset();
             }else if(g.race){
@@ -196,7 +202,7 @@ namespace Regatta
             grindMetres=0;grindStart=-10;
             insideJet=-1;currentTime=0;currents=0;System.Array.Clear(readyJet,0,readyJet.Length);
             guard=revive?1.5f:g.race?1.3f:0;hp=100;fuel=100;bleed=cargo=rail=0;dead=active=reel=spin=contact=shock=flash=charge=0;
-            if(g.broadside&&!g.pieRun)cargo=revive?1:2;
+            if(g.broadside&&!g.pieRun&&!g.freeRide)cargo=revive?1:2;
             jetDelay=freeFall=flip=grace=buffer=railLock=control=roundTrip=impact=kick=0;canDodge=wet=snap=true;
             slide=boost=launched=false;hooked=null;
             peel=peelSide=shoreTime=skid=glide=release=jolt=waterGrace=shakeGuard=0;
@@ -213,7 +219,7 @@ namespace Regatta
         public void Equip(int n){
             if((rack&(1<<n))==0||dead>0)return;
             if(n!=weapon){tools[weapon].SetActive(false);reel=active=kick=0;}
-            weapon=n;tools[n].SetActive(true);
+            weapon=n;tools[n].SetActive(!g.freeRide);
         }
         public void Cycle(int d){
             for(int i=1;i<=6;i++){int n=(weapon+i*d+6)%6;if((rack&(1<<n))!=0){Equip(n);break;}}
@@ -221,7 +227,7 @@ namespace Regatta
         }
         public void Paint(){
             bool alive=dead<=0;
-            g.fx.Drive(id,speed,boost,slide,!wet,alive,rail!=0);
+            g.fx.Drive(id,speed,boost||surge>0,slide,!wet,alive,rail!=0);
             elastic?.Burst(g.time);
             if(!alive)return;
             if(cargo!=visible){if(visible>0)tray[visible-1].SetActive(false);if(cargo>0)tray[cargo-1].SetActive(true);visible=cargo;}
@@ -259,8 +265,11 @@ namespace Regatta
             flash=Max(0,flash-dt*2.3f);shock=Max(0,shock-dt*3.3f);kick=Max(0,kick-dt*3.6f);impact=Max(0,impact-dt*6);
             active-=dt;reel-=dt;
             if(cmd.jump)buffer=.115f;else buffer-=dt;cmd.jump=false;
-            if(cmd.change!=0){Cycle(cmd.change);cmd.change=0;}
-            UseWeapons();
+            if(g.teamRun&&cmd.pass){cmd.pass=false;g.PassPie(this);}
+            if(!g.freeRide){
+                if(cmd.change!=0){Cycle(cmd.change);cmd.change=0;}
+                UseWeapons();
+            }
             if(reel>0){
                 if(hooked!=null){hook=hooked.p+up;if(hooked.dead>0)reel=0;}
                 var tug=hook-p;
@@ -297,7 +306,14 @@ namespace Regatta
                         Impulse(up*Min(26,(-6.5f-v.y)*.96f));
                     glide=Min(.22f,.04f+freeFall*.15f);
                     impact=Clamp01(freeFall*.69f+Abs(v.y)*.018f);g.fx.Pop("land",p,id);
-                    if(n.y>.91f&&speed>14&&Abs(slip)<6){fuel=Min(100,fuel+10);if(freeFall>.65f)Say("Clean landing   +10 boost",.74f);}
+                    if(n.y>.91f&&speed>14&&Abs(slip)<6){
+                        fuel=Min(100,fuel+10);
+                        if(g.broadside&&fore>14&&freeFall>.46f&&control<=0&&contact<=0&&cmd.gas>0){
+                            float kick=Min(4.2f,Max(0,t.limit+3-fore));
+                            Impulse(f*kick);spin=Max(spin,.08f);
+                            Say("Clean landing",.59f);
+                        }else if(freeFall>.65f)Say(g.freeRide?"Clean landing":"Clean landing   +10 boost",.74f);
+                    }
                 }
                 lastWet=g.time;freeFall=0;canDodge=true;
             }else freeFall+=dt;
@@ -307,6 +323,7 @@ namespace Regatta
                 grindMetres=0;grindStart=g.time;until=0;
             }
             if(rail!=0){
+                if(g.broadside)freeFall=0;
                 float u=RailLines.Parameter(p,rail);
                 Vector3 tangent=Tangent(u,rail)*railDir;
                 Vector3 offset=Vector3.ProjectOnPlane(Rail(u,rail)+up*.85f-p,tangent);
@@ -336,16 +353,37 @@ namespace Regatta
             boost=riding||cmd.boost&&fuel>.15f&&jetDelay<=0;
             if(boost){
                 if(!prev)g.fx.Pop("boost",p,id);
-                if(!g.practice&&!riding)fuel=Max(0,fuel-dt*26);
+                if(!g.practice&&!g.freeRide&&!riding)fuel=Max(0,fuel-dt*26);
                 if(fuel<.16f)jetDelay=.66f;
             }else fuel=Min(100,fuel+dt*18);
             bool drifting=wet&&cmd.slide&&speed>5;
-            if(slide&&!drifting)release=t.slideRecovery;
+            if(slide&&!drifting)release=g.broadside?.14f:t.slideRecovery;
             if(slide&&!drifting&&!cmd.slide&&charge>.42f&&cmd.gas>0&&shoreTime<=0){
-                Impulse(f*Min(Max(0,t.limit-fore),Min(6,charge*10)));spin=.14f;g.fx.Pop("boost",p,id);Say("Slingshot!",.65f);
+                if(g.broadside){
+                    // Preserve speed while hooking the stern back in line.
+                    // Cap the exit impulse so a near-spin can't become a teleport.
+                    float pace=Min(t.limit+3,speed+t.driftKick*Lerp(.72f,1,charge));
+                    var exit=(f*.83f+Flat(v).normalized*.17f).normalized;
+                    Impulse(Vector3.ClampMagnitude(exit*pace-Flat(v),18f));
+                    spin=.17f;skid=0;release=0;
+                }else{Impulse(f*Min(Max(0,t.limit-fore),Min(6,charge*10)));spin=.14f;}
+                g.fx.Pop("boost",p,id);Say("Slingshot!",.65f);
             }
-            slide=drifting;charge=slide&&Abs(steer)>.2f?Min(1,charge+dt):0;
+            slide=drifting;
+            if(!g.broadside)charge=slide&&Abs(steer)>.2f?Min(1,charge+dt):0;
+            else if(!slide)charge=0;
+            else if(Abs(steer)>.25f&&speed>10&&control<=0)
+                charge=Min(1,charge+dt*Lerp(.5f,1.15f,Abs(slip)/9));
+            else charge=Max(0,charge-dt*.63f);
             if(buffer>0&&grace<=0&&flip<=0){
+                // A rim kick uses the same jump. There is no midair wall reset.
+                if(g.broadside&&!launched&&wet&&shoreTime>0&&shoreNormal.sqrMagnitude>.5f){
+                    var tangent=Vector3.Cross(up,shoreNormal);
+                    float across=Vector3.Dot(v,tangent);
+                    float sign=Abs(steer)>.1f?-Sign(steer):Abs(across)>.5f?Sign(across):-peelSide;
+                    Impulse(shoreNormal*Max(0,t.wallKick-Vector3.Dot(v,shoreNormal))+tangent*(sign*5));
+                    peel=control=0;Say("Wall kick",.62f);
+                }
                 if(!launched&&(wet||g.time-lastWet<.078f&&roundTrip<=0)){
                     Impulse(up*(t.jump-Clamp(v.y,-3,5)*.7f));grace=.105f;roundTrip=.26f;launched=true;canDodge=true;wet=false;buffer=0;
                     g.fx.Pop("jump",p,id);
@@ -358,14 +396,19 @@ namespace Regatta
                 }
             }
             float rudder=steer*t.yaw*Lerp(1,.51f,Clamp01(speed/t.limit))*(slide?1.58f:1);
-            if(g.broadside && wet)rudder*=1.15f;
+            if(g.broadside&&wet){
+                float rate=Lerp(3.84f,t.jetTurn,SmoothStep(0,1,Clamp01(speed/38)));
+                rudder=steer*(slide?Lerp(t.driftYaw,3.1f,InverseLerp(24,42,speed)):rate);
+            }
             // Grip is a force with a finite recovery time. A slide, landing or
             // impact should trace an arc before the keel bites again.
             float lockout=SmoothStep(0,1,Clamp01(control/t.impactRecovery));
             float recovery=1-SmoothStep(0,1,Clamp01(release/t.slideRecovery));
             skid=MoveTowards(skid,slide?1:0,dt*(slide?19:5));
             Vector3 driveForce=Vector3.zero;
-            if(wet){
+            if(wet&&g.broadside){
+                driveForce=Hydroplane(v,fore,slip,lockout,dt);
+            }else if(wet){
                 float gas=boost?1:cmd.gas;
                 float drive=gas*fore<0?gas*t.brake:gas*t.acceleration*Clamp01(((gas>=0?t.cruise:10)-Abs(fore))/5);
                 float drag=Abs(gas)<.06f?1.13f:.21f;
@@ -375,6 +418,12 @@ namespace Regatta
                 driveForce=f*(drive-drag*fore)+side*sideDrag;
             }
             if(boost||spin>0)driveForce+=(wet?f:bow)*t.jet;
+            if(g.broadside&&!wet&&flip<=0){
+                // Turn the flight path a little with the bow while coasting.
+                // The flip and a held roll still have independent angular control.
+                if(!cmd.slide&&fore>0)driveForce+=side*Clamp(-slip*1.15f,-11,11);
+                if(cmd.gas>0&&!boost)driveForce+=f*(cmd.gas*3.2f);
+            }
             if(peel>0&&(cmd.gas<-.1f||Vector3.Dot(f,shoreNormal)>=-.035f))peel=0;
             if((shoreTime>0||peel>0)&&wet){
                 // Cut thrust into solid surfaces. A deliberate steer away always
@@ -397,7 +446,7 @@ namespace Regatta
                 }
             }
             Push(driveForce);
-            float cap=t.limit+(riding?7:boost?2:0);
+            float cap=t.limit+(riding?7:boost||g.broadside&&spin>0?2:0);
             if(speed>cap)Push(-Flat(v).normalized*((speed-cap)*8.5f+(boost?t.jet:0)));
             if(v.y>19)Push(-up*(v.y-19)*8);
             if(flip>0){
@@ -410,19 +459,47 @@ namespace Regatta
                 if(n.y<-.86f)correction+=f*1.2f;
                 // Let an off-centre hit turn the bow before the yaw servo takes control.
                 float authority=Lerp(1,.38f,lockout);
-                Vector3 torque=correction*t.recovery-Flat(w)*9.7f+up*(Clamp((rudder-w.y)*t.yawResponse*authority,-82,82));
+                Vector3 torque=correction*t.recovery-Flat(w)*9.7f+up*(Clamp((rudder-w.y)*t.yawResponse*(g.broadside?1.53f:1)*authority,-82,82));
                 torque+=f*(-steer*Min(speed,20)*(slide?1.82f:.94f));
                 rb.AddTorque(torque,ForceMode.Acceleration);
             }else{
-                var aim=side*(cmd.pitch*t.airRate)+up*((cmd.slide?0:steer)*2.26f)+f*(cmd.roll*4);
+                var aim=side*(cmd.pitch*t.airRate)+up*((cmd.slide?0:steer)*(g.broadside?2.72f:2.26f))+f*(cmd.roll*(g.broadside?6.35f:4));
                 rb.AddTorque((aim-w)*8.7f+Vector3.Cross(n,up)*(Abs(cmd.roll)>.1f?2:11),ForceMode.Acceleration);
             }
-            if(p.y< -4||Flat(p).magnitude>radius+7)Spawn();
+            if(p.y< -4||Flat(p).magnitude>radius+7)Spawn(!g.freeRide);
+        }
+        // Rotate horizontal momentum with the keel instead of killing the
+        // entire lateral velocity. Rotating a vector preserves its length.
+        // Only spray drag dissipates speed. A recent hit relaxes grip.
+        Vector3 Hydroplane(Vector3 v,float fore,float slip,float lockout,float dt){
+            var planar=Flat(v);
+            float gas=boost?1:cmd.gas;
+            bool brake=gas*fore<0;
+            float maxSpeed=gas>=0?t.planeSpeed:11;
+            float drive=gas*(brake?t.brake*1.36f:t.launchForce*Clamp01((maxSpeed-Abs(fore))*.2f));
+            float grip=Lerp(t.keelRate,t.driftRate,skid)*Lerp(1,.12f,lockout)*Lerp(1,.45f,Clamp01(glide/.22f));
+            if(release>0)grip*=Lerp(1,.56f,release/.14f);
+            // Never turn a backwards rebound into free forward velocity.
+            float angle=Atan2(-slip,Max(.1f,Abs(fore)))*(fore>=0?1:-1);
+            float delta=Clamp(angle*(1-Exp(-grip*dt)),-4.1f*dt,4.1f*dt);
+            var rotated=Yaw(delta*Rad2Deg)*planar;
+            float loss=Abs(gas)<.06f?1.12f:.145f;
+            loss+=Clamp01(Abs(slip)/Max(speed,1))*Lerp(.54f,.31f,skid);
+            if(shoreTime>0||peel>0||fore<0&&gas>=0){
+                // Leave the solver's outgoing normal intact after a rebound.
+                return f*(drive-fore*loss)-Vector3.Cross(Vector3.up,f)*Clamp(slip*grip,-80,80);
+            }
+            // A drift cannot repeatedly accelerate off a sideways component.
+            if(!brake&&speed>=maxSpeed)drive=0;
+            return f*drive+(rotated-planar)/dt-planar*loss;
         }
         // Classify contacts using the local surface. Upward ramp faces
         // support the hull. Reef sides and the back of the deck deflect it.
         void OnCollisionStay(Collision c){
-            if(!g||dead>0||c.gameObject.layer!=terrain)return;
+            if(!g||dead>0)return;
+            if(g.broadside&&c.contactCount>0&&c.rigidbody&&c.rigidbody.TryGetComponent<Skiff>(out var peer)&&id<peer.id)
+                g.Pressure(this,peer,-c.GetContact(0).normal);
+            if(c.gameObject.layer!=terrain)return;
             for(int i=0;i<c.contactCount;i++)Surface(c.GetContact(i));
         }
         void Surface(ContactPoint pt){
@@ -453,13 +530,14 @@ namespace Regatta
                 var outward=Flat(pt.normal).normalized;
                 float square=-Vector3.Dot(f,outward);
                 shoreTime=Max(shoreTime,Lerp(.10f,.34f,InverseLerp(7,28,closing)));
-                if(c.gameObject.name=="Breakwater"){
-                    if(g.glass&&closing>4)g.glass.Hit(pt.point);
-                    if(square>.86f&&closing>5&&peel<=0){
+                bool outer=c.gameObject.name=="Breakwater";
+                if(outer||g.broadside){
+                    if(outer&&g.glass&&closing>4)g.glass.Hit(pt.point);
+                    if(square>(g.broadside?.75f:.86f)&&closing>(g.broadside?3:5)&&peel<=0){
                         var side=Vector3.Cross(Vector3.up,f);
                         float drift=Vector3.Dot(Vector3.ProjectOnPlane(incoming,outward),side);
                         peelSide=Abs(cmd.turn)>.12f?Sign(cmd.turn):Abs(drift)>.6f?Sign(drift):1;
-                        peel=.87f;
+                        peel=g.broadside?.69f:.87f;
                     }
                 }
             }

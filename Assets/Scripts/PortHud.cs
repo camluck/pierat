@@ -145,7 +145,15 @@ namespace Regatta
                 if(j<b.cargo)Icon("pie",u,y+11,24);
                 else Plate(u,y+12,18,7,ghost,3);
             }
-            Right(loaded?"+"+RaceDirector.PieValue(b.cargo)+" PTS":"0 / 3",x+92,y+11,17,b.cargo==3?signal:hudText,true);
+            float relay=g.teamRun&&loaded?Max(0,g.assistUntil[b.id]-g.time):0;
+            int value=RaceDirector.PieValue(b.cargo)+(relay>0?5:0);
+            Right(loaded?"+"+value+" PTS":"0 / 3",x+92,y+11,17,b.cargo==3||relay>0?signal:hudText,true);
+            if(relay>0){
+                Plate(x,y+51,216,35,scan,6);
+                Left("RELAY   +5",x-91,y+48,16,signal);
+                Right(CeilToInt(relay)+" s",x+91,y+48,17,frost,true);
+                Bar(x,y+62,182,3,relay/6,signal,1);
+            }
             if(g.time<.65f)return;
 
             // Retain a single bearing at the edge when the fish is behind
@@ -157,8 +165,8 @@ namespace Regatta
                 bool right=cam.transform.InverseTransformPoint(goal).x>=0;
                 float px=edge?(right?w-96:96):q.x*w;
                 float py=edge?h*.45f:Clamp((1-q.y)*h-44,119,h*.38f);
-                if(!split&&px<330)py=Max(py,375);
-                for(int attempt=0;attempt<3&&py<h-178;attempt++,py+=62){
+                if(!split&&px<330)py=Max(py,relay>0?408:375);
+                for(int attempt=0;attempt<4&&py<h-178;attempt++,py+=62){
                     if(!Claim(px,py+5,edge?190:156,58))continue;
                     float direction=right?1:-1;
                     float layout=edge?direction:1;

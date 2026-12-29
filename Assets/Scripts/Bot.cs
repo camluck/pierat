@@ -27,7 +27,7 @@ namespace Regatta
         float peelUntil, nextPie;
         Vector3 peelPoint;
         Transform pickup, missed;
-        float pickupUntil, skipUntil;
+        float pickupUntil, skipUntil, nextRelay;
         int cut=-1;
         bool linedUp, linking;
         float routeUntil, nextRoute;
@@ -86,7 +86,8 @@ namespace Regatta
                 nextHunt=g.time+1.3f+Sample()*1.6f;
                 float best=0;
                 foreach(var rival in g.boats) {
-                    if(rival==b || rival.dead>0 || rival.cargo<2 || rival.guard>0)continue;
+                    if(rival==b || rival.dead>0 || rival.guard>0 || g.Allies(b,rival))continue;
+                    if(rival.cargo<2 && !(g.teamRun&&rival.cargo==1&&g.assistUntil[rival.id]>g.time))continue;
                     float d=Course.Dist(rival.p,b.p);
                     if(d>40 || Course.Dist(rival.p,fish)<10f+.38f*d)continue;
                     bool marked=false;
@@ -95,6 +96,7 @@ namespace Regatta
                             {marked=true;break;}
                     if(marked)continue;
                     float score=24f+rival.cargo*6f-Cost(b,rival.p);
+                    if(g.teamRun&&g.assistUntil[rival.id]>g.time)score+=9;
                     if(score>best){ best=score; quarry=rival; }
                 }
                 if(quarry){
@@ -289,6 +291,62 @@ namespace Regatta
             return target;
         }
 
+        // Pass to an open runner ahead, or complete a teammate's tray on
+        // the way in. A catch is a commitment to finish, never a return pass.
+        bool Relay(Skiff b,RaceDirector g)
+        {
+            if(b.cargo==0||g.time<nextRelay||g.assistUntil[b.id]>g.time)return false;
+            nextRelay=g.time+.28f+.16f*Sample();
+            var mate=g.Receiver(b);
+            if(!mate||g.assistUntil[mate.id]>g.time)return false;
+            foreach(var pass in g.relays)if(pass.to==mate)return false;
+            float own=Course.Dist(b.p,g.goal);
+            if(own<18)return false;
+            float leg=Course.Dist(b.p,mate.p);
+            float flight=Clamp(leg/70,.18f,.94f);
+            var catchAt=Course.Flat(mate.p+mate.velocity*flight);
+            var fish=Vector3.Lerp(g.goal,g.next,flight/3);
+            float remaining=Course.Dist(catchAt,fish);
+            if(remaining>own+3 || remaining>145)return false;
+            bool finish=mate.cargo==2&&remaining<84;
+            float advantage=own-remaining;
+            float cost=leg*.17f+(b.cargo==3?20:6);
+            if(!finish&&advantage<cost&&!(b.hp<=30&&advantage>3))return false;
+            // Avoid feeding an opponent sitting directly in the lane.
+            var path=catchAt-Course.Flat(b.p);
+            foreach(var opponent in g.boats){
+                if(opponent==b||opponent.dead>0||opponent.cargo==3||g.Allies(b,opponent))continue;
+                float t=Vector3.Dot(opponent.p-b.p,path)/Max(1,path.sqrMagnitude);
+                if(t>.06f&&t<.94f&&Course.Dist(opponent.p,b.p+path*t)<4)return false;
+            }
+            nextRelay=g.time+2.15f+.52f*Sample();
+            return true;
+        }
+
+        // Hold the lead line until the pie arrives. Only use ordinary helm
+        // controls, and let obstacle avoidance take priority near shore.
+        bool Receiving(Skiff b,RaceDirector g,ref Helm h)
+        {
+            if(b.cargo>=3)return false;
+            foreach(var pass in g.relays){
+                if(pass.to!=b)continue;
+                nextRelay=g.time+.6f;
+                if(b.rail!=0||!b.wet)return false;
+                var to=Course.Flat(pass.end-b.p);
+                float distance=to.magnitude;
+                if(distance>2){
+                    var path=Detour(b,g,to.normalized,distance,out var vault);
+                    if(obstruction>=0||vault)return false;
+                    h.turn=Clamp(Angle(b.f,path)*1.3f,-1,1);
+                    float required=distance/Max(.08f,pass.duration-(g.time-pass.born));
+                    h.gas=Clamp(.14f+(required-b.speed)*.15f,-.32f,1f);
+                }
+                decide=reverse=stalled=0;
+                return true;
+            }
+            return false;
+        }
+
         void RunPies(Skiff b,RaceDirector g)
         {
             var fish=FeedingLine(b,g);
@@ -296,6 +354,16 @@ namespace Regatta
             bool loaded=b.cargo>0;
             bool rush=g.left<leg/22f+2.3f;
             bool deliver=loaded && (b.cargo==3 || leg<22 || rush || b.hp<30);
+            if(g.teamRun){
+                // A received pass is worth finishing while the assist is live.
+                // Empty pilots occasionally cut off loaded opposition, one
+                // interceptor per carrier, before returning to pickup lanes.
+                deliver|=loaded&&g.assistUntil[b.id]>g.time;
+                if(!deliver&&Intercept(b,g,fish)){pickup=null;return;}
+                quarry=null;
+                decide*=1.35f;
+                aimError*=1.45f;
+            }
             var target=fish;
             Transform choice=null;
             if(!deliver){
@@ -349,7 +417,7 @@ namespace Regatta
             float best=float.PositiveInfinity;
             int tool=-1;
             foreach(var rival in g.boats){
-                if(rival==b || rival.dead>0 || rival.guard>0)continue;
+                if(rival==b || rival.dead>0 || rival.guard>0 || g.Allies(b,rival))continue;
                 // Leave the opening ramp clear of crossfire for a new player.
                 if(rival.bot==null && g.time<1.35f)continue;
                 var delta=rival.p-b.p;
@@ -358,6 +426,7 @@ namespace Regatta
                 // Long shots stay on the assigned pass. In melee, respond to
                 // whoever actually crossed our bow, including during a break.
                 if(range>9 && rival!=quarry && cut<0 && b.rail==0 && !g.pieRun)continue;
+                if(g.teamRun&&range>10&&rival.cargo==0&&rival!=quarry)continue;
                 float dot=Vector3.Dot(delta,b.f)/range;
                 int choice=-1;
                 bool Ready(int w)=>(b.rack&(1<<w))!=0 && b.ready[w]<=g.time;
@@ -369,7 +438,7 @@ namespace Regatta
                 else if(!g.pieRun && range>8 && dot>.95f && b.cargo>0 && nextPie<=g.time)choice=6;
                 else if(range<33 && dot>.945f && Abs(delta.y)<2.8f && Ready(1))choice=1;
                 if(choice<0 || (choice!=6 && choice!=b.weapon && switchDelay>0))continue;
-                float cost=range-(rival==quarry?3:0);
+                float cost=range-(rival==quarry?3:0)-(g.teamRun?2*rival.cargo:0);
                 if(cost>=best || Physics.Linecast(b.p+Vector3.up,rival.p+Vector3.up,1<<Course.terrain))continue;
                 best=cost;tool=choice;
             }
@@ -387,6 +456,7 @@ namespace Regatta
                 return false;
             }
             triggerDelay=(tool==1?.44f:.76f)+.2f*Sample();
+            if(g.teamRun)triggerDelay+=.21f;
             return true;
         }
 
@@ -584,10 +654,14 @@ namespace Regatta
             triggerDelay-=dt;
             switchDelay-=dt;
             if(g.time<.11f+.046f*(b.id%5) || b.dead>0)return h;
+            if(g.teamRun){
+                if(Receiving(b,g,ref h))return h;
+                h.pass=Relay(b,g);
+            }
             if(b.rail!=0){
                 stalled=0;decide=0;
                 if(g.broadside){
-                    h.fire=StrikePass(b,g);
+                    h.fire=!h.pass&&StrikePass(b,g);
                     if(cut>=0 && linking && !g.CutReady(b.id,cut)){
                         // Gate indices run east, north, west, south. After a
                         // quarter turn the inward axis is the next run line.
@@ -624,7 +698,7 @@ namespace Regatta
                 if(h.jump)jumpDelay=1.64f;
                 return h;
             }
-            h.fire=g.broadside?StrikePass(b,g):Attack(b,g,ref error);
+            h.fire=g.broadside?!h.pass&&StrikePass(b,g):Attack(b,g,ref error);
             h.turn=Clamp(error*(g.race?2.43f:2.12f),-1f,1f);
             bool close=d<12 && !banking;
             float cruise=g.race?.935f+.016f*(b.id%4):.735f+.048f*(b.id%4);
@@ -645,6 +719,7 @@ namespace Regatta
                (g.race || banking || quarry!=null || b.cargo>=2 || d>45f)) {
                 burstUntil=g.time+.50f+.31f*Sample()+(banking?.21f:0);
                 nextBurst=burstUntil+.87f+.18f*(b.id%3)+.4f*Sample();
+                if(g.teamRun&&g.assistUntil[b.id]<=g.time)nextBurst+=.66f;
             }
             h.boost=clear && g.time<burstUntil && b.fuel>13;
             bool evade=g.broadside && b.id%2==1 && g.blowIn<.25f &&

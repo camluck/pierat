@@ -30,6 +30,14 @@ MonoBehaviour:
   dodge: 15.3
   flipTime: .46
   airRate: 2.8
+  planeSpeed: 22.5
+  launchForce: 43
+  keelRate: 12
+  driftRate: 3.05
+  driftYaw: 3.5
+  jetTurn: 1.93
+  driftKick: 8
+  wallKick: 11
   ramThreshold: 11
   sinkDelay: 2.2
   hullBounce: 0.34

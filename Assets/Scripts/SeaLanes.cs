@@ -134,12 +134,13 @@ namespace Regatta
                     b.score+=bonus;portPoints[id]+=bonus;
                     if(link)links[id]++;
                     railUntil[id]=-1;
-                    due[id,i]=time+(rule==2?6:14);
-                    b.hp=Min(100,b.hp+22);b.cargo=Min(3,b.cargo+1);b.fuel=Min(100,b.fuel+35);
+                    due[id,i]=time+(freeRide?1.5f:rule==2?6:14);
+                    b.hp=Min(100,b.hp+22);if(!freeRide)b.cargo=Min(3,b.cargo+1);b.fuel=Min(100,b.fuel+35);
                     float v=Vector3.Dot(b.rb.linearVelocity,axis);
                     b.rb.AddForce(axis*Clamp(37-v,0,10),ForceMode.VelocityChange);
                     fx.Pop("bank",now+Vector3.up,id);
-                    if(rule==2)Capture(b,i);
+                    if(freeRide)b.Say("Tunnel boost",.68f);
+                    else if(rule==2)Capture(b,i);
                     else if(pieRun)b.Say("Repair    /    "+b.cargo+" of 3 pies",.88f);
                     else if(rule==1)b.Say("Rearmed    /    Repair",1.1f);
                     else b.Say((link?"Rail link":gold?"Gold passage":"Passage")+"   +"+bonus+"    /    Repair",1.26f);

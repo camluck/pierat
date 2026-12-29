@@ -2,13 +2,44 @@
 
 **[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · [Start muted](https://camluck.github.io/pierat-play/broadside/?mute=1) · [All five games](#variant-gallery) · [Original 07](https://camluck.github.io/pierat-play/?v=07)
 
-Two to eight boats. Ninety seconds. Smack a rival with a spring glove, toss a pie after the airborne boat and ride the blowhole to set up your next shot.
+Take a solo lap in **[Free Ride](#free-ride)** or dive into a 90-second match with two to eight boats. In **[Team Pie Run](#team-pie-run)**, steal a pie, fire a pass across the channel and beat the other crew to the fish.
 
-Press **Enter** and hold **W**. Steer with **A/D** and aim independently with the **mouse**. **Left-click** for one shot or hold for automatic fire. **Right-click** throws a pie. **F** uses your equipped gadget, starting with the Haymaker. **Scroll** or press **Q** to change it.
+Press **Enter** to start Broadside and hold **W**. Steer with **A/D** and aim independently with the **mouse**. **Left-click** for one shot or hold for automatic fire. **Right-click** throws a pie. **F** uses your equipped gadget, starting with the Haymaker. **Scroll** or press **Q** to change it.
 
 | Match setup | Pilot guide | Final standings |
 | --- | --- | --- |
 | ![Game mode and arena selectors](Gallery/Broadside-Setup.png) | ![How to play and control map](Gallery/Broadside-Help.png) | ![Eight pilots ranked after a round](Gallery/Broadside-FullResults.png) |
+
+## Free Ride
+
+[Drive solo](https://camluck.github.io/pierat-play/broadside/?mode=free-ride) · [Drive muted](https://camluck.github.io/pierat-play/broadside/?mode=free-ride&mute=1)
+
+Choose **Free Ride** on the home screen or pick an arena under **Match setup**. The full arena is yours, with unlimited boost, no timer and no opponents, weapons or collectible cargo. The bottom corners track peak speed, airtime and rail distance. **R** resets your boat and keeps your session records.
+
+- Hold **W** and steer with **A/D**. Add **E** or **left Alt** to drift. Keep turning until the slide meter lights up, then let go of the slide key while holding the throttle.
+- Hold **Shift** for thrust. A mint swirl gives you a burst in the direction you’re moving. **S** brakes, then reverses.
+- Hit **Space** near a wall to kick away. Press again with a direction to dodge. Land upright and pointing down your line while on the throttle to gain speed.
+- Enter a rail along its tangent. Hold a direction and jump to kick off sideways. Stay on the outer rail to set up a run through a tunnel.
+- Use **C** to look back. The chase camera looks around turns and ahead on rails, widens at speed and keeps the horizon stable through flips.
+
+| Open water | Charged drift |
+| --- | --- |
+| ![Free Ride on Sunstroke Cay](Gallery/Broadside-FreeRide.png) | ![Release on throttle for a burst](Gallery/Broadside-Drift.png) |
+
+## Team Pie Run
+
+[Play Team Pie Run](https://camluck.github.io/pierat-play/broadside/?mode=team-pie-run) · [Start muted](https://camluck.github.io/pierat-play/broadside/?mode=team-pie-run&mute=1)
+
+Tide and Ember compete in **2v2, 3v3 or 4v4**. Join a side in the online room. Open seats go to bots. For couch play, choose **Split co-op** or **Split versus** under **Match setup → Local pilots**. The team with the most combined points after 90 seconds wins.
+
+- **X** passes one pie to the marked teammate within 66 m. The second local pilot uses **U**. On a gamepad use **Back / Select**. Right-click still throws a pie as a weapon.
+- A teammate with space catches automatically. Cut across a pass to intercept it, or collect a missed pass from the water. Teammates can bump but cannot damage one another.
+- Feed the fish within six seconds of a catch for **+5** on that delivery. A full tray after a pass scores **45**. The catcher earns the points and the passer gets an assist.
+- The radar shows teammates as circles and opponents as diamonds. Keep the team-colored pass marker in sight, or press **V** to follow the fish.
+
+| Look for the receiver | Send a pass | Team standings |
+| --- | --- | --- |
+| ![Tide and Ember on the water](Gallery/Broadside-Team.png) | ![A pie in flight](Gallery/Broadside-Relay.png) | ![Passes, assists and team totals](Gallery/Broadside-TeamResults.png) |
 
 ## Pie Run
 
@@ -55,13 +86,14 @@ Boats appear in join order. The roster shows each pilot’s rat and readiness, t
 | Crown Chase | First hit claims the crown. The holder earns 10 points per second. After a one-second grace period, hit the holder to take it. |
 | Port Royale | Sail through a tunnel to capture it. Each port you hold pays 5 points per second. Rivals can steal it immediately. Each boat waits six seconds to reuse that ring. |
 | Pie Run | Feed the swimming fish. Three pies in one trip are worth 40 points. |
+| Team Pie Run | Pass pies to teammates for assisted deliveries. Combined team score wins. |
 
 | Neon Narrows | Cinder Cove |
 | --- | --- |
 | ![Neon Narrows from the chase camera](Gallery/Broadside-Neon.png) | ![Cinder Cove from the chase camera](Gallery/Broadside-Cinder.png) |
 | Weave between the towers or cut across the bends on a ramp. | Jump the center of the caldera or skirt the outer cliffs to steal a port. |
 
-All four modes work on Sunstroke Cay, Tub Trouble, Neon Narrows and Cinder Cove. **Match setup** also offers these combinations locally, with bots or two-player split screen.
+All five multiplayer modes and Free Ride work on Sunstroke Cay, Tub Trouble, Neon Narrows and Cinder Cove. Choose bots or two-player split screen for local matches. Free Ride is solo.
 
 ## Pick your opening
 
@@ -73,7 +105,7 @@ Broadside now gives you **416 meters** of water across the arena. The closest po
 - **Left** — Cut toward the purple crate for a new weapon before the first exchange.
 - **Right** — Ride the swirl to beat a rival to the crossing or swing wide around the island.
 
-Bots start in separate lanes and make wider turns after a close pass. If you sink, the game looks for clear water away from other boats, reefs and traps. Boat speed and weapon range stay the same. The four classic modes keep the original 279.5-meter arena.
+Bots start in separate lanes and make wider turns after a close pass. If you sink, the game looks for clear water away from other boats, reefs and traps. The four classic modes keep the original 279.5-meter arena.
 
 ## Take the outside line
 
@@ -112,7 +144,7 @@ You can fire on the rails or in midair. The gun is always available, even while 
 ## How the fight works
 
 - In Broadside, every point of hull you remove scores one. A sink adds **25**. Land a hit from at least 1.5 m up for **10** extra. Projectile height counts at launch. An opponent with four hull left is worth 39 on an aerial knockout.
-- Carry up to three pies. Start with two in combat modes and an empty tray in Pie Run. Throws lead the opponent at release. Dodge after the throw or intercept a shot meant for someone else. Chain hits within 2.25 seconds to keep the counter going.
+- Carry up to three pies. Start with two in combat modes and an empty tray in both Pie Run modes. Throws lead the opponent at release. Dodge after the throw or intercept a shot meant for someone else. Chain hits within 2.25 seconds to keep the counter going.
 - The center ring pulls boats inward, then erupts six seconds into the round and every ten seconds after that. Ride it to regain boost and an air dodge. Jump just before the pulse to slip through.
 - Hits bend the hull and snap the pilot back. Brief protection after a hit gives the other boat a chance to steer away. The most points at the horn wins.
 
@@ -125,11 +157,13 @@ Match setup also has 07's Bot Brawl, Solo Rush, Circuit and Free Play. In Bot Br
 | Forward, reverse | W, S | Up, Down | Left stick vertical |
 | Turn | A, D | Left, Right | Left stick horizontal |
 | Boost | Left Shift | Slash | B |
-| Slide or roll in air | E | Period | LB |
+| Slide or roll in air | E or Left Alt | Period | LB |
 | Jump and directional dodge | Space twice | Comma twice | Y twice |
 | Aim in Broadside | Move the mouse | Steer the bow | Steer the bow |
 | Shoot in Broadside | Left click or G for forward fire, hold to repeat | L | Select gun with RB, then hold A |
 | Throw one pie in Broadside | Right click or R for a forward throw | K | Right stick click |
+| Pass in Team Pie Run | X | U | Back / Select |
+| Reset in Free Ride | R | — | — |
 | Use equipped gadget | F | M | A |
 | Swap | Q, mouse wheel or 1–6 | N | RB |
 | Rear view | Hold C | Hold B | X |
@@ -146,7 +180,7 @@ Based on [Playtest 07](https://github.com/camluck/pierat/tree/archive/pie-rat-07
 Online play uses PeerJS 1.5.5, loaded on demand, and its public signaling service to connect browsers. The host runs physics, cooldowns, scoring and the clock. Guests transmit controls and aim over WebRTC and interpolate the shared state. Only invite people you trust. A room code grants access and direct connections can reveal network addresses to participants. Restrictive networks may prevent a connection. There is no dedicated game server, permanent leaderboard or host migration.
 
 - Run `node Tests/Party/spec.mjs` for simulated room tests, including late joins, quick edits, invalid selections, saved looks and seat changes. The Unity trials check all eight berths, model selection, unchanged physics, match and rematch transitions, remote aiming, host damage, bot substitution, round-trip world state and guest results.
-- **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. Combat tests check short taps, sustained fire, shared cooldowns, moving targets, cover, point-blank shots, drive-bys, rear fire and shooting on a rail. The course trials cover 18 ramp launches, eight rails in both directions, the rail-to-ring transfer, four island tunnels, the original mode boundaries and the opening for two to eight boats. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
+- **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. Combat tests check short taps, sustained fire, shared cooldowns, moving targets, cover, point-blank shots, drive-bys, rear fire and shooting on a rail. Handling tests measure turning speed, drift exits, air-dodge framing, wall escapes and head-on, rear and sustained contact. Team tests cover blocked passes, interceptions, loose pies, assist expiry, split-screen teams and a guest-to-host pass. The course trials cover 18 ramp launches, eight rails in both directions, the rail-to-ring transfer, four island tunnels, the original mode boundaries and the opening for two to eight boats. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
 - **Pie Rat → Build Web** requires Web Build Support. Serve the checked-in player with `python3 -m http.server 8000 --directory docs` and visit [localhost](http://localhost:8000/).
 - To deploy, copy the new `Builds/Web` output into this branch's `docs` and only the [corresponding player directory](https://github.com/camluck/pierat-play/tree/main/broadside). Keep the 07 root build and other game directories intact.
 

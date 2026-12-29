@@ -435,7 +435,7 @@ async function pieRun(){
   h.action('rule',3);
   await until(()=>g.s.rule===3&&g.s.map===1,'switch to deliveries');
   g.action('rule',1);
-  h.action('rule',4);
+  h.action('rule',5);
   assert.equal(h.s.rule,3);
   g.action('ready',true);
   await until(()=>h.s.canStart,'ready to serve');
@@ -452,7 +452,96 @@ async function pieRun(){
   console.log('PASS  Pie Run direct link, room changes, host authority and synced launch');
 }
 
+async function teamRun(){
+  const h=client('https://camluck.github.io/pierat-play/broadside/?mode=team-pie-run&mute=1');
+  h.show();h.action('create','Rye');
+  await until(()=>h.s.view==='room','Team Pie Run direct link');
+  assert.equal(h.s.rules[h.s.rule],'Team Pie Run');
+  assert.equal(h.s.bots,3);
+  const g=await join(h,'Mouse',true);
+  const sides=u=>u.s.players.map(p=>p.side);
+  assert.deepEqual(sides(g),[0,1]);
+  h.action('bots',0);
+  g.action('sideSize',4);
+  assert.equal(h.s.bots,2);
+  g.action('ready',true);
+  await until(()=>h.s.canStart,'guest ready');
+  g.action('side',0);
+  await until(()=>sides(h)[1]===0&&!h.s.canStart,'team change resets readiness');
+  const r=await join(h,'Jelly');
+  const s=await join(h,'Pip');
+  assert.equal(h.s.bots,0);
+  assert.deepEqual(sides(h),[0,0,1,1]);
+  h.action('side',1);
+  await until(()=>g.s.players[0].swap,'request switch');
+  h.action('side',0);
+  await until(()=>!g.s.players[0].swap,'withdraw switch');
+  h.action('side',1);
+  r.action('side',0);
+  await until(()=>sides(s)[0]===1,'mutual swap');
+  assert.deepEqual(sides(h),[1,0,0,1]);
+  h.action('sideSize',3);
+  const crew=[h,g,r,s];
+  for(const u of crew.slice(1))u.action('ready',true);
+  await until(()=>crew.every(u=>u.s.canStart),'3v3 ready');
+  h.action('start');
+  await until(()=>crew.every(u=>u.s.view==='closed'),'all team boats launched');
+  for(const [viewer,u] of crew.entries()){
+    const packet=JSON.parse(await u.read('S'));
+    assert.deepEqual(packet.teams,[1,0,0,1,0,1]);
+    assert.equal(packet.viewer,viewer);
+    assert.equal(packet.rule,4);
+    assert.equal(packet.bots,2);
+  }
+  h.send('E'+JSON.stringify({winner:1,scores:[5,10,15,40,0,0]}));
+  await until(()=>crew.every(u=>u.s.rounds===1),'team rematch',6500);
+  for(const u of crew){
+    assert.equal(await u.read('H'),'');
+    assert.deepEqual(u.s.players.map(p=>[p.score,p.wins]),[[5,1],[10,0],[15,0],[40,1]]);
+    assert.deepEqual(sides(u),[1,0,0,1]);
+  }
+  h.action('sideSize',2);
+  assert.equal(h.s.bots,0);
+  for(const u of crew.slice(1))u.action('ready',true);
+  await until(()=>h.s.canStart,'team rematch ready');
+  h.action('start');
+  await until(()=>crew.every(u=>u.s.view==='closed'),'all team boats launched');
+  for(const u of crew)assert.deepEqual(JSON.parse(await u.read('S')).teams,[1,0,0,1]);
+  h.send('L');
+  await until(()=>peers.size===0,'team room closed');
+  console.log('PASS  Team Pie Run direct link, team choice, reciprocal swaps, 3v3 bot fill, team wins and 2v2 rematch');
+}
+async function teamRoom(){
+  const h=await host();
+  const crew=[h,await join(h,'Pip')];
+  h.action('rule',4);
+  await until(()=>crew[1].s.teamMode,'team mode');
+  h.action('sideSize',1);
+  assert.equal(h.s.sideSize,2);
+  for(let i=2;i<8;i++)crew.push(await join(h,'Pilot '+i));
+  await until(()=>crew.every(u=>u.s.players.length===8),'full team game');
+  h.action('sideSize',3);
+  assert.equal(h.s.sideSize,4);
+  assert.equal(h.s.bots,0);
+  const wire=[...peerFor(crew[2]).links][0];
+  wire.send('T3');wire.send('T1!');
+  crew[3].action('side',0);
+  await until(()=>h.s.players[3].swap,'swap in 4v4');
+  crew[4].action('side',1);
+  await until(()=>h.s.players[4].side===1,'4v4 swap accepted');
+  for(const u of crew.slice(1))u.action('ready',true);
+  await until(()=>h.s.canStart,'balanced teams ready');
+  h.action('start');
+  await until(()=>crew.every(u=>u.s.view==='closed'),'all team boats launched');
+  for(const u of crew)assert.deepEqual(JSON.parse(await u.read('S')).teams,[0,1,0,0,1,1,0,1]);
+  h.send('L');
+  await until(()=>peers.size===0,'full team room closed');
+  console.log('PASS  Team room scales to 4v4 with eight people, no overflow or invalid switches');
+}
+
 async function main(){
+  await teamRoom();
+  await teamRun();
   await pieRun();
   await dock();
   await badStyle();

@@ -67,7 +67,7 @@ namespace Regatta
             var solution=cam?OpenWater(cam,pointer.Value,top):new Aim{dir=a.f,range=38};
             float speed=ShotSpeed(a),best=cam?1:.04f;
             foreach(var b in boats){
-                if(b==a||b.dead>0||b.guard>(cam ? .22f : 0))continue;
+                if(b==a||b.dead>0||b.guard>(cam ? .22f : 0)||Allies(a,b))continue;
                 Vector3 d=b.p-a.p;
                 if(d.sqrMagnitude>46*46)continue;
                 float cost;

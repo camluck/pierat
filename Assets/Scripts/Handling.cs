@@ -19,6 +19,9 @@ namespace Regatta
         [Range(.05f,.6f)] public float slideRecovery=.31f;
         [Range(.05f,.6f)] public float impactRecovery=.32f;
         [Range(0f,1f)] public float wallAssist=.67f;
+        [Header("Broadside • planing and carve")]
+        public float planeSpeed=22.5f, launchForce=43, keelRate=12, driftRate=3.05f;
+        public float driftYaw=3.5f, jetTurn=1.93f, driftKick=8, wallKick=11;
         [Header("Damage")]
         public float ramThreshold=11, sinkDelay=2.2f;
     }
@@ -27,7 +30,7 @@ namespace Regatta
     {
         public float turn,gas,pitch,roll;
         public bool slide,boost,jump,fire,rear;
-        public bool shoot,shootDown,fireDown,pie;
+        public bool shoot,shootDown,fireDown,pie,pass;
         // Pilot one's normalized camera viewport, origin at lower left.
         public Vector2 cursor;
         public bool pointing;
@@ -50,6 +53,7 @@ namespace Regatta
                 h.shoot=Key(KeyCode.G,KeyCode.L)||id==0&&Input.GetMouseButton(0);
                 h.shootDown=Tap(KeyCode.G,KeyCode.L)||id==0&&Input.GetMouseButtonDown(0);
                 h.fireDown=Tap(KeyCode.F,KeyCode.M)||Press(0);
+                h.pass=Tap(KeyCode.X,KeyCode.U)||Press(6);
                 h.pie=Tap(KeyCode.R,KeyCode.K)||id==0&&Input.GetMouseButtonDown(1)||Press(9);
             }
             h.rear=Key(KeyCode.C,KeyCode.B)||Joy(2);
@@ -61,7 +65,7 @@ namespace Regatta
                 if(h.gas==0) h.gas=Axis(1);
                 h.pitch=Axis(3);h.roll=Axis(2);
             }
-            if(h.pitch==0)h.pitch=h.gas<0?h.gas:(h.boost?0:h.gas*.65f);
+            if(h.pitch==0)h.pitch=h.gas<0?h.gas:(h.boost?0:h.gas*(broadside?.12f:.65f));
             if(h.slide&&Mathf.Abs(h.roll)<.15f)h.roll=-h.turn;
             return h;
         }

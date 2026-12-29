@@ -23,7 +23,7 @@ namespace Regatta
         string[] lineup;
         float nextWorld,nextInput,arrival;
         bool firstFrame;
-        [Serializable] sealed class StartOrder { public int map,rule,bots,viewer;public string[] names;public int[] rats,paints,kits; }
+        [Serializable] sealed class StartOrder { public int map,rule,bots,viewer;public string[] names;public int[] rats,paints,kits,teams; }
         [Serializable] sealed class Result { public int[] scores;public int winner;public string final; }
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int PieRat_OpenRoom(int manual);
@@ -73,7 +73,7 @@ namespace Regatta
                 case 'S':
                     if(online)break;
                     var s=JsonUtility.FromJson<StartOrder>(msg.Substring(1));
-                    BeginRound(s.map,s.rule,s.bots,s.viewer,s.names,s.rats,s.paints,s.kits);break;
+                    BeginRound(s.map,s.rule,s.bots,s.viewer,s.names,s.rats,s.paints,s.kits,s.teams);break;
                 case 'W':if(replica)ReadWorld(msg);break;
                 case 'D':case 'I':
                     if(!online||replica||msg.Length<2)break;
@@ -87,9 +87,11 @@ namespace Regatta
                     break;
             }
         }
-        internal void BeginRound(int map,int variant,int fill,int viewer,string[] names,int[] rats=null,int[] paints=null,int[] kits=null){
-            if((uint)map>=4||(uint)variant>=RuleNames.Length||fill<0||names.Length+fill<2||names.Length+fill>8||
+        internal void BeginRound(int map,int variant,int fill,int viewer,string[] names,int[] rats=null,int[] paints=null,int[] kits=null,int[] teams=null){
+            if((uint)map>=4||(uint)variant>=FreeRule||fill<0||names.Length+fill<2||names.Length+fill>8||
                (uint)viewer>=names.Length)throw new InvalidDataException();
+            if(variant==TeamRule)ValidateTeams(teams,names.Length+fill);
+            onlineTeams=teams;
             outfits=Styles(names.Length,rats,paints,kits);
             CloseDock();
             local=(mode,stage,rule,size,crewSize);
@@ -101,7 +103,7 @@ namespace Regatta
             CloseDock();outfits=null;
             if(online){
                 (mode,stage,rule,size,crewSize)=local;
-                online=partyQuit=false;Viewer=0;lineup=null;
+                online=partyQuit=false;Viewer=0;lineup=null;onlineTeams=null;
                 props.Clear();events.Clear();Home();
             }
             partyOpen=lobby;
@@ -127,7 +129,7 @@ namespace Regatta
         }
         void SendHelm(Skiff b,int equip){
             var h=b.cmd;
-            bool tap=h.jump||h.fireDown||h.shootDown||h.pie||h.change!=0||equip!=-1;
+            bool tap=h.jump||h.fireDown||h.shootDown||h.pie||h.pass||h.change!=0||equip!=-1;
             if(!tap&&Time.realtimeSinceStartup<nextInput)return;
             nextInput=Time.realtimeSinceStartup+.024f;
             var aim=h.pointing?ResolveAim(b,h.cursor):new Aim{dir=b.f,range=38};
@@ -139,7 +141,7 @@ namespace Regatta
             byte flags=(byte)((h.jump?1:0)|(h.shoot?2:0)|(h.shootDown?4:0)|(h.pie?8:0)|
                 (h.slide?16:0)|(h.boost?32:0)|(h.fire?64:0)|(h.fireDown?128:0));
             return Convert.ToBase64String(new byte[]{flags,Axis(h.turn),Axis(h.gas),Axis(h.pitch),Axis(h.roll),
-                (byte)(h.change+1),(byte)(equip+1),(byte)handling,(byte)(h.pointing?1:0),
+                (byte)(h.change+1),(byte)(equip+1),(byte)handling,(byte)((h.pointing?1:0)|(h.pass?2:0)),
                 Axis(aim.dir.x),Axis(aim.dir.y),Axis(aim.dir.z),(byte)Clamp(RoundToInt(aim.range*4),0,255),
                 (byte)(aim.target?aim.target.id+1:0)});
         }
@@ -156,7 +158,7 @@ namespace Regatta
             if(d[6]>0)b.Equip(d[6]-1);
             var input=new Helm{jump=b.cmd.jump||Key(1),shoot=Key(2),shootDown=Key(4),pie=Key(8),slide=Key(16),
                 boost=Key(32),fire=Key(64),fireDown=Key(128),turn=Axis(1),gas=Axis(2),pitch=Axis(3),roll=Axis(4),
-                change=d[5]-1,pointing=d[8]==1};
+                change=d[5]-1,pointing=(d[8]&1)!=0,pass=teamRun&&(d[8]&2)!=0};
             if(input.pointing){
                 var dir=new Vector3(Axis(9),Axis(10),Axis(11)).normalized;
                 if(dir.sqrMagnitude<.9f)return;
@@ -164,7 +166,7 @@ namespace Regatta
                 int target=d[13]-1;
                 if((uint)target<boats.Length&&target!=i){
                     var other=boats[target];var v=other.p-b.p;
-                    if(other.dead<=0&&other.guard<=.22f&&v.sqrMagnitude<=46*46&&Vector3.Dot(dir,v.normalized)>.55f&&
+                    if(!Allies(b,other)&&other.dead<=0&&other.guard<=.22f&&v.sqrMagnitude<=46*46&&Vector3.Dot(dir,v.normalized)>.55f&&
                         !Physics.Linecast(b.p+Vector3.up,other.p+Vector3.up,1<<terrain))aim.target=other;
                 }
                 b.remoteAim=b.sight=aim;

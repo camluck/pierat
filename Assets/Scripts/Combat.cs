@@ -12,6 +12,58 @@ namespace Regatta
         internal class Shot {public bool aerial;public Skiff owner;public Rigidbody rb;public float born;}
         List<Shot> shots=new List<Shot>();
         readonly float[,] ramAgain=new float[8,8],bladeAgain=new float[8,8];
+        struct ContactHold { public float last,held,retry; }
+        readonly ContactHold[,] pressures=new ContactHold[8,8];
+
+        // Finish only the missing horizontal rebound. A glancing hit retains
+        // both boats' travel along the seam. Never compound a springy solve.
+        static void Rebound(Skiff a,Skiff b,Vector3 axis,float speed,float drive){
+            float separating=Vector3.Dot(b.rb.linearVelocity-a.rb.linearVelocity,axis);
+            float target=Min(32,speed*(.43f+.11f*drive));
+            float push=Clamp((target-separating)*.5f,0,5.8f);
+            if(push<=0)return;
+            a.rb.AddForce(-axis*push,ForceMode.VelocityChange);
+            b.rb.AddForce( axis*push,ForceMode.VelocityChange);
+        }
+
+        // A sustained bow lock is one encounter, even when the throttle
+        // makes contacts flicker. Let passing boats and idle hulls coast.
+        internal void Pressure(Skiff a,Skiff b,Vector3 normal){
+            if(a.dead>0||b.dead>0||!a.wet||!b.wet||Abs(normal.y)>.58f)return;
+            ref var pair=ref pressures[a.id,b.id];
+            if(pair.last==time)return;
+            if(time-pair.last>.055f)pair.held=0;
+            pair.last=time;
+            var dir=Flat(normal).normalized;
+            var across=Vector3.Cross(Vector3.up,dir);
+            var relative=a.rb.linearVelocity-b.rb.linearVelocity;
+            bool pushA=(a.boost||a.cmd.gas>.15f)&&Vector3.Dot(a.f,dir)>.56f;
+            bool pushB=(b.boost||b.cmd.gas>.15f)&&Vector3.Dot(b.f,-dir)>.56f;
+            if((!pushA&&!pushB)||Abs(Vector3.Dot(relative,across))>3.2f||
+               Abs(Vector3.Dot(relative,dir))>3||Max(a.speed,b.speed)>8){
+                pair.held=0;
+                return;
+            }
+            pair.held+=Time.fixedDeltaTime;
+            if(pair.held<.1f)return;
+            ramAgain[a.id,b.id]=Max(ramAgain[a.id,b.id],time+.36f);
+            if(time<pair.retry)return;
+            pair.retry=time+.52f;
+            // Follow the driver's steering or the existing offset. If the
+            // bows are perfectly aligned, both bear starboard to pass.
+            float intent=(pushA?a.cmd.turn:0)+(pushB?b.cmd.turn:0);
+            float offset=Vector3.Dot(a.p-b.p,across);
+            float side=Abs(intent)>.18f?Sign(intent):Abs(offset)>.1f?Sign(offset):1;
+            var peel=across*(side*4.7f)-dir*2.2f;
+            a.rb.AddForce(peel,ForceMode.VelocityChange);
+            b.rb.AddForce(-peel,ForceMode.VelocityChange);
+            void Turn(Skiff boat){
+                float yaw=Abs(boat.cmd.turn)>.18f?Sign(boat.cmd.turn):side;
+                boat.rb.AddTorque(Vector3.up*(yaw*2.8f),ForceMode.VelocityChange);
+            }
+            if(pushA)Turn(a);
+            if(pushB)Turn(b);
+        }
         void Scatter(Skiff b,int count,Vector3 dir){
             for(int i=0;i<count;i++){
                 var p=course.Art("pie",b.p+Vector3.up*1.9f);
@@ -25,10 +77,11 @@ namespace Regatta
                 drops.Add(new Drop{tr=p.transform,owner=b.id,born=time,body=rb});
             }
             b.cargo-=count;b.lost+=count;
+            if(teamRun&&b.cargo==0)ClearRelay(b.id);
         }
         Vector3 upFan(int i)=>Dir(i*137.5f+time*179);
         void Hurt(Skiff b,Skiff who,int damage,Vector3 kick,bool physicalContact=false,int tool=-1,bool aerial=false){
-            if(b.guard>0||b.dead>0)return;
+            if(b.guard>0||b.dead>0||who&&Allies(b,who))return;
             if(!physicalContact){
                 // Spread the hit over the mass centre and the facing side, keeping
                 // the torque tied to where the weapon actually came from.
@@ -65,22 +118,32 @@ namespace Regatta
             dir.Normalize();
             float approachA=Vector3.Dot(a.incoming,dir);
             float approachB=Vector3.Dot(b.incoming,-dir);
+            // A dodge can start in this very step, after the two samples
+            // above. Use the measured closing velocity to bound its credit.
+            if(broadside&&a.dodging!=b.dodging){
+                float extra=Clamp(closing-approachA-approachB,0,tune.dodge);
+                if(a.dodging)approachA+=extra;
+                else approachB+=extra;
+            }
             float speed=Min(closing,Max(0,approachA+approachB));
             if(speed<2.5f)return;
-            ramAgain[a.id,b.id]=time+.32f;
+            ramAgain[a.id,b.id]=time+(broadside?.61f:.32f);
+            if(broadside){
+                float Drive(Skiff boat,float approach)=>(boat.dodging?1:boat.boost?.65f:0)*InverseLerp(3,15,approach);
+                Rebound(a,b,dir,speed,Max(Drive(a,approachA),Drive(b,approachB)));
+            }
             float weight=Clamp01(Max(impulse/((a.rb.mass+b.rb.mass)*.5f),speed*.39f)/21);
             a.Knock(-dir,weight);b.Knock(dir,weight);
             fx.Pop(speed>6?"hit":"land",at,a.bot==null?a.id:b.id);
             if(speed<tune.ramThreshold)return;
-            // PhysX has already exchanged momentum. Only damage and cargo
-            // loss belong here. A rear-end cannot count as two direct hits.
+            // A rear-end cannot count as two direct hits.
             float va=Max(0,approachA),vb=Max(0,approachB);
             float payment=va/(va+vb+.001f);
             float severity=InverseLerp(tune.ramThreshold,55,speed);
             int damage=RoundToInt(Lerp(10,36,severity));
             int Debit(Skiff source,float share){
                 if(share<.24f)return 0;
-                float bonus=source.boost?1.18f:1;
+                float bonus=broadside&&source.dodging?1.28f:source.boost?1.18f:1;
                 return Clamp(RoundToInt(damage*bonus*SmoothStep(.37f,1,InverseLerp(.24f,.53f,share))),1,38);
             }
             int toB=Debit(a,payment),toA=Debit(b,1-payment);
@@ -121,7 +184,7 @@ namespace Regatta
             Vector3 bow=a.f,top=a.p+Vector3.up;
             Vector3 aim=bow;float best=.886f;Skiff lockOn=null;
             foreach(var b in boats){
-                if(b==a||b.dead>0||broadside&&b.guard>0)continue;
+                if(b==a||b.dead>0||broadside&&b.guard>0||Allies(a,b))continue;
                 Vector3 offset=b.p-a.p;
                 if(offset.magnitude>46)continue;
                 float dot=Vector3.Dot(bow,offset.normalized);
@@ -149,11 +212,28 @@ namespace Regatta
             for(int i=0;i<boats.Length;i++)bladeAgain[a.id,i]=0;
             if(n==0||n==3)a.rb.AddForce(bow*(n==0?3:4.7f),ForceMode.VelocityChange);
         }
+        // Offensive volleys pass through teammates. Sweep the terrain
+        // separately so even a crowded tunnel can block a shot. At most
+        // eight pilots, each with one physical hull. Hits arrive unordered.
+        readonly RaycastHit[] volleyHits=new RaycastHit[8];
+        bool VolleyCast(Skiff owner,Vector3 start,float size,Vector3 axis,float length,out RaycastHit hit){
+            if(!teamRun)return Physics.SphereCast(start,size,axis,out hit,length,(1<<terrain)|(1<<hull));
+            bool found=Physics.SphereCast(start,size,axis,out hit,length,1<<terrain);
+            int count=Physics.SphereCastNonAlloc(start,size,axis,volleyHits,found?hit.distance:length,1<<hull);
+            for(int i=0;i<count;i++){
+                var candidate=volleyHits[i];
+                if(found&&candidate.distance>=hit.distance)continue;
+                if(!candidate.rigidbody||!candidate.rigidbody.TryGetComponent<Skiff>(out var target)||
+                   owner==target||target.dead>0||Allies(owner,target))continue;
+                hit=candidate;found=true;
+            }
+            return found;
+        }
         void Ordnance(float dt){
             foreach(var a in boats)if(a.active>0&&a.dead<=0){
                 int n=a.weapon;
                 foreach(var b in boats){
-                    if(a==b||b.dead>0||bladeAgain[a.id,b.id]>time)continue;
+                    if(a==b||b.dead>0||bladeAgain[a.id,b.id]>time||Allies(a,b))continue;
                     var diff=b.p-a.p;float len=diff.magnitude,dot=Vector3.Dot(diff.normalized,a.f);
                     if(n==0&&(len>7.55f||dot<.47f)||n==3&&(len>5.65f||dot<-.15f)||n==2&&len>5.1f||n==4&&len>5.75f)continue;
                     if(Physics.Linecast(a.p+Vector3.up,b.p+Vector3.up,1<<terrain))continue;
@@ -167,7 +247,7 @@ namespace Regatta
                 // muzzle so a boat alongside or the lip of a reef stops a shot.
                 float gap=broadside&&s.born==time?2.7f:0;
                 var dir=s.rb.linearVelocity.normalized;
-                if(Physics.SphereCast(p-dir*gap,.46f,dir,out var h,gap+s.rb.linearVelocity.magnitude*dt+.1f,(1<<terrain)|(1<<hull))){
+                if(VolleyCast(s.owner,p-dir*gap,.46f,dir,gap+s.rb.linearVelocity.magnitude*dt+.1f,out var h)){
                     if(h.rigidbody&&h.rigidbody.TryGetComponent<Skiff>(out var other)){
                         if(other!=s.owner){Hurt(other,s.owner,14,s.rb.linearVelocity.normalized*6+Vector3.up*2,false,1,s.aerial);clear=true;}
                     }else clear=true;
@@ -181,7 +261,10 @@ namespace Regatta
                 bool taken=false;
                 foreach(var b in boats){
                     if(b.dead>0||b.cargo>=(broadside?3:6)||d.owner==b.id&&age<1.2f)continue;
-                    if((p-b.p).sqrMagnitude<9.25f){Collect(b,b.id!=d.owner);taken=true;break;}
+                    if((p-b.p).sqrMagnitude<9.25f){
+                        Collect(b,b.id!=d.owner&&(uint)d.owner<boats.Length&&!Allies(b,boats[d.owner]));
+                        taken=true;break;
+                    }
                 }
                 if(taken||age>12||Flat(p).magnitude>radius+2){Destroy(d.tr.gameObject);drops.RemoveAt(i);}
             }
