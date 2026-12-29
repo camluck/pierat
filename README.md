@@ -1,6 +1,6 @@
 # Pie-Rat · Broadside
 
-**[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · [All five games](https://github.com/camluck/pierat#variant-gallery) · [Original 07](https://camluck.github.io/pierat-play/?v=07)
+**[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · [Start muted](https://camluck.github.io/pierat-play/broadside/?mute=1) · [All five games](https://github.com/camluck/pierat#variant-gallery) · [Original 07](https://camluck.github.io/pierat-play/?v=07)
 
 A six-boat, 90-second fight. Smack a rival with a spring glove, toss a pie after the airborne boat and ride the blowhole to set up your next shot.
 

@@ -364,21 +364,34 @@ namespace Regatta
             }
             g.sound.Navigate(2);
         }
+        // Stable rows within a tie, shared places: 1, 1, 1, 4.
+        internal static int PlaceFor(Skiff[] field,Skiff boat,out int row){
+            int ahead=0,earlier=0;
+            foreach(var other in field){
+                if(other.score>boat.score)ahead++;
+                else if(other.score==boat.score && other.id<boat.id)earlier++;
+            }
+            row=ahead+earlier;
+            return ahead+1;
+        }
+        // A fixed-step clock can finish a few milliseconds over the horn.
+        // Round elapsed seconds on results, leaving countdowns untouched.
+        internal static string Elapsed(float seconds)=>Clock(RoundToInt(seconds));
         void Results(){
             float x=W/2,y=H/2,l=x-536;
             Plate(x,y,W,H,C(4,16,30,231),0);
             string result=g.testDrive?"STANDINGS":g.winner==-2?"TIME'S UP":g.winner<0?"DRAW":g.winner==0&&g.humans==1?"YOU WIN":g.boats[g.winner].nick.ToUpperInvariant()+" WINS";
             Section("MATCH RESULTS",l,y-337);
             Left(result,l,y-275,65,frost,true);
-            Right(Stage+"    /    "+Mode+"    /    "+Clock(g.time),x+530,y-259,19,dim);
+            Right(Stage+"    /    "+Mode+"    /    "+Elapsed(g.time),x+530,y-259,19,dim);
             string[] names={"PILOT",g.broadside?"POINTS":g.race?"GATES":"SERVED","HITS",g.broadside?"BEST CHAIN":"STEALS","SUNK"};
             float[] pos={-410,-128,68,270,465};
             for(int i=0;i<5;i++)Tag(names[i],x+pos[i],y-183,16,aqua);
             foreach(var boat in g.boats){
-                int n=0;foreach(var o in g.boats)if(o.score>boat.score||o.score==boat.score&&o.id<boat.id)n++;
+                int place=PlaceFor(g.boats,boat,out int n);
                 float r=y-135+n*47;Plate(x,r,1070,43,boat.id<g.humans?C(32,69,86):C(9,30,47,230),2);
                 Plate(l+4,r,5,42,boat.color,0);
-                Label(""+(n+1),l+41,r-1,24,dim);
+                Label(""+place,l+41,r-1,24,dim);
                 Left(boat.nick,l+97,r,20,frost);
                 Tag(""+boat.score,x+pos[1],r,21,acid);Tag(""+boat.hits,x+pos[2],r,20,frost);Tag(""+(g.broadside?g.volleys[boat.id].best:boat.stolen),x+pos[3],r,20,frost);Tag(""+boat.sunk,x+pos[4],r,20,frost);
             }
