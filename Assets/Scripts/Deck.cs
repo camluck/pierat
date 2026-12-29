@@ -245,7 +245,7 @@ namespace Regatta
             Section("PILOT GUIDE",l,y-341);
             Left(g.broadside?"HIT HARD. FLY HIGH.":g.race?"RACE THROUGH THE GATES":g.practice?"FREE PLAY":"COLLECT. STEAL. DELIVER.",l,y-284,57,frost,true);
             Left(g.broadside?"1 point per hull damage. +25 for a sink. +10 for a hit launched in the air.":g.race?"Cross nine gates in order on each lap. Hit the mint rails for a fast route along the outside.":g.practice?Mission:"Carry up to six pies. Cross the gold ring to score. Every 10 damage spills a pie.",l,y-220,21,dim);
-            if(g.broadside)Left("Steer to aim. Hold left click or G to shoot. Pilot two holds L. A gold sight leads the target.",l,y-184,19,cream);
+            if(g.broadside)Left("Move the mouse to aim. Hold left click to fire. Gold leads a rival. G fires forward. Pilot two uses L.",l,y-184,19,cream);
             string[] controls={"ACTION","Throttle / reverse","Turn / air steer","Boost / slide","Jump / dodge",g.broadside?"Use tool / switch":"Fire / switch","Rear / target cam"};
             string[] one={"PILOT ONE","W   /   S","A   /   D","Shift   /   E","Space twice","F   /   Q","C   /   V"};
             string[] two={"PILOT TWO","Up   /   Down","Left   /   Right","Slash   /   Period","Comma twice","M   /   N","B   /   J"};

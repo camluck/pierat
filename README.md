@@ -4,7 +4,7 @@
 
 A six-boat, 90-second fight. Smack a rival with a spring glove, toss a pie after the airborne boat and ride the blowhole to set up your next shot.
 
-Press **Enter** and hold **W**. Steer with **A/D** to aim. **Left-click** for one shot or hold for automatic fire. **Right-click** throws a pie. **F** uses your equipped gadget, starting with the Haymaker. **Scroll** or press **Q** to change it.
+Press **Enter** and hold **W**. Steer with **A/D** and aim independently with the **mouse**. **Left-click** for one shot or hold for automatic fire. **Right-click** throws a pie. **F** uses your equipped gadget, starting with the Haymaker. **Scroll** or press **Q** to change it.
 
 ## Pick your opening
 
@@ -42,11 +42,13 @@ Ring points count toward your total and appear separately on the results screen.
 | ![The spring glove launches another skiff for 20 points](Gallery/Broadside-Glove.png) | ![A thrown pie connects for a two-hit chain](Gallery/Broadside-Splat.png) | ![Two skiffs rise above the exploding center ring](Gallery/Broadside-Blowhole.png) |
 | The Haymaker sends a rival flying and puts 20 on the board. | Lead the fleeing boat with a pie. It can still dodge once the pie leaves your deck. | Let the current drag you in for an aerial attack, or hop over the blast. |
 
-## Aim from the bow
+## Shoot across the wake
 
-![The gold sight leads a rival while the Haymaker stays equipped](Gallery/Broadside-Fire.png)
+![The gold crosshair picks the boat alongside while another rival sits straight ahead](Gallery/Broadside-DriveBy.png)
 
-The white sight follows the bow. When a rival is in your forward arc within 46 meters and the route is clear, the sight turns gold and leads their movement. Shots fly straight once fired. Use **V** to keep a rival in view and steer your bow across their path.
+Hold **W** through a pass and move the crosshair onto the rival beside you. Hold **left click** for a burst, or **right click** to lob a pie. A gold crosshair means you have a clear shot on a rival within 46 meters. The gun leads their movement. A small gold diamond shows the predicted intercept when it is away from the crosshair. The shot flies straight after launch.
+
+Aim over open water to choose your own line. Hold **C** to look back and shoot a pursuer, or toggle **V** to follow a rival with the camera. **G** fires forward and **R** throws forward. Moving the mouse brings back the free crosshair. In split screen the mouse belongs to the top view.
 
 You can fire on the rails or in midair. The gun is always available, even while the glove is swinging. Selecting the gun as your gadget gives **F** the same trigger and cooldown as left-click.
 
@@ -68,8 +70,9 @@ Match setup also has 07's Bot Brawl, Solo Rush, Circuit and Free Play. In Bot Br
 | Boost | Left Shift | Slash | B |
 | Slide or roll in air | E | Period | LB |
 | Jump and directional dodge | Space twice | Comma twice | Y twice |
-| Shoot in Broadside | Left click or G, hold to repeat | L | Select gun with RB, then hold A |
-| Throw one pie in Broadside | Right click or R | K | Right stick click |
+| Aim in Broadside | Move the mouse | Steer the bow | Steer the bow |
+| Shoot in Broadside | Left click or G for forward fire, hold to repeat | L | Select gun with RB, then hold A |
+| Throw one pie in Broadside | Right click or R for a forward throw | K | Right stick click |
 | Use equipped gadget | F | M | A |
 | Swap | Q, mouse wheel or 1–6 | N | RB |
 | Rear view | Hold C | Hold B | X |
@@ -83,7 +86,7 @@ Arrows or WASD navigate the menus. Enter selects and Esc goes back or pauses. P 
 
 Based on [Playtest 07](https://github.com/camluck/pierat/tree/archive/pie-rat-07). Open `Assets/Harbor.unity` in Unity 6000.6.7f1 with the Built-in Render Pipeline. Keyboard or gamepad required. Multiplayer is local split-screen with bots. **T** changes tracks. The original three-track shuffle and adaptive score are available from Audio mix.
 
-- **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. Combat tests check short taps, sustained fire, shared cooldowns, moving targets, cover, point-blank shots and shooting on a rail. The course trials cover 18 ramp launches, eight rails in both directions, the rail-to-ring transfer, four island tunnels, the original mode boundaries and the opening for two to eight boats. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
+- **Pie Rat → Test Mac and capture frames** builds a native player and stages the encounters. Combat tests check short taps, sustained fire, shared cooldowns, moving targets, cover, point-blank shots, drive-bys, rear fire and shooting on a rail. The course trials cover 18 ramp launches, eight rails in both directions, the rail-to-ring transfer, four island tunnels, the original mode boundaries and the opening for two to eight boats. Check `Builds/Broadside-Trials/BroadsideTrial.txt` and the matching PNGs.
 - **Pie Rat → Build Web** requires Web Build Support. Serve the checked-in player with `python3 -m http.server 8000 --directory docs` and visit [localhost](http://localhost:8000/).
 - To deploy, copy the new `Builds/Web` output into this branch's `docs` and only the [corresponding player directory](https://github.com/camluck/pierat-play/tree/main/broadside). Keep the 07 root build and other game directories intact.
 

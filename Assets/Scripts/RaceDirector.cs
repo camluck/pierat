@@ -91,6 +91,7 @@ namespace Regatta
             PieRat_ShowControls(broadside?1:0);
 #endif
             if(p==Page.Grid||p==Page.Run&&page==Page.Pause)menuClick=Input.GetMouseButton(0);
+            if(p!=Page.Run||page==Page.Pause)ResetPointer();
             if(broadside&&p!=Page.Run&&boats!=null)
                 foreach(var b in boats)if(b)b.ClearInput();
             page=p;Time.timeScale=p==Page.Run?1:0;
@@ -152,8 +153,9 @@ namespace Regatta
             if(!Input.GetMouseButton(0)||Input.GetMouseButtonDown(0))menuClick=false;
             for(int i=0;i<humans;i++){
                 var b=boats[i];int pad=padCount==1&&humans==2?i-1:i<padCount?i:-1;
+                if(i==0&&testDrive&&page==Page.Run)continue;
                 var input=Helm.Read(i,pad,b.cmd.jump,broadside);
-                if(i==0&&menuClick)input.shoot=false;
+                if(i==0&&broadside)ReadPointer(b,ref input);
                 if(broadside&&page==Page.Run)b.ApplyInput(input);
                 else b.cmd=input;
                 if(Input.GetKeyDown(i==0?KeyCode.V:KeyCode.J)||(pad>=0&&Input.GetKeyDown((KeyCode)((int)KeyCode.Joystick1Button8+pad*20))))b.lockCam=!b.lockCam;
@@ -243,9 +245,13 @@ namespace Regatta
                 float dt=Min(.045f,Time.unscaledDeltaTime);
                 for(int i=0;i<8;i++){
                     if(i<boats.Length){
-                        var b=boats[i];b.Paint();var pos=b.transform.position;
+                        var b=boats[i];var pos=b.transform.position;
                         fleet[i]=new Vector4(pos.x,pos.z,b.dead>0||pos.y>1?-1:b.speed,Atan2(b.f.x,b.f.z));
-                        if(i<humans)views[i].Follow(b,Target(b),dt);
+                        if(i<humans){
+                            views[i].Follow(b,Target(b),dt);
+                            if(broadside&&page==Page.Run&&b.dead<=0)b.sight=ResolveAim(b,Pointer(b));
+                        }
+                        b.Paint();
                     }else fleet[i]=new Vector4(0,0,-1,0);
                 }
                 if(broadside)ports.Paint(this);

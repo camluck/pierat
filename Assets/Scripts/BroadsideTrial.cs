@@ -203,6 +203,70 @@ namespace Regatta
             Check("point blank shot sweeps from inside the muzzle",b.hp==hp-14);
             g.Home();yield return null;
         }
+        IEnumerator DriveBy(){
+            StartRound(4,3);
+            var a=g.boats[0];var b=g.boats[1];var front=g.boats[2];
+            var view=g.views[0];
+            Vector2 CursorAt(Vector3 p)=>view.cam.WorldToViewportPoint(p+Vector3.up);
+            var start=V(18,-105,.05f);
+            Place(a,start,Vector3.forward);
+            Place(b,start+V(10,0),Vector3.forward);
+            Place(front,start+V(0,38),Vector3.back);
+            a.rb.linearVelocity=b.rb.linearVelocity=Vector3.forward*20;
+            g.testInput=b.cmd=new Helm{gas=1};
+            yield return new WaitForSeconds(.83f);
+
+            // A tempting straight-ahead target must not steal a sideways shot.
+            var cross=CursorAt(b.p);
+            var before=a.p;
+            g.testInput=a.cmd=new Helm{gas=1,pointing=true,cursor=cross,shoot=true};
+            var aim=g.GunAim(a,out _,out bool picked);
+            Check("cursor picks beam target over bow target",cross.x>.5f&&cross.x<1&&picked&&aim.x>.9f);
+            yield return new WaitForSeconds(.05f);
+            yield return Frame("DriveBy");
+            g.testInput=new Helm{gas=1,pointing=true,cursor=cross};
+            yield return new WaitForSeconds(.21f);
+            Record($"DRIVEBY aim={aim} cursor={cross} delta={a.p-before} sideHP={b.hp} frontHP={front.hp}");
+            Check("underway shot hits only the boat alongside",b.hp==86&&front.hp==100&&a.hits==1);
+            Check("gun leaves throttle and heading independent",a.p.z-before.z>4&&Mathf.Abs(a.p.x-before.x)<.45f&&a.f.z>.99f);
+
+            // Keep the rival ahead but put the cursor over empty water on both sides.
+            g.testInput=default;
+            Place(a,start,Vector3.forward);Place(b,start+V(-10,26),Vector3.forward);
+            view.Follow(a,b.p,0);
+            foreach(int side in new[]{-1,1}){
+                a.cmd=new Helm{pointing=true,cursor=CursorAt(a.p+V(side*9,0))};
+                var free=g.GunAim(a,out _,out bool magnet);
+                Check("free aim across open water "+side,!magnet&&side*free.x>.95f);
+            }
+            Place(b,start+V(-10,0),Vector3.forward);
+            int cargo=a.cargo;
+            a.ApplyInput(new Helm{pointing=true,cursor=CursorAt(b.p),pie=true});
+            a.ApplyInput(default);
+            yield return new WaitForSeconds(.4f);
+            Check("buffered side throw hits port rival",cargo>0&&a.cargo==cargo-1&&b.hp==63&&front.hp==100);
+
+            Place(b,start+V(0,-18),Vector3.forward);
+            a.cmd=new Helm{rear=true};
+            view.Follow(a,b.p,0);
+            g.testInput=a.cmd=new Helm{rear=true,pointing=true,cursor=CursorAt(b.p),shoot=true};
+            var astern=g.GunAim(a,out _,out bool behind);
+            yield return new WaitForSeconds(.07f);
+            g.testInput=new Helm{rear=true};
+            yield return new WaitForSeconds(.4f);
+            Check("rear view shot goes astern",behind&&astern.z<-.95f&&b.hp==49&&front.hp==100);
+
+            Place(a,V(69,-88,.05f),Vector3.forward);Place(b,V(69,-51,.05f),Vector3.back);
+            Place(front,V(27,-106,.05f),Vector3.back);
+            view.Follow(a,b.p,0);
+            g.testInput=a.cmd=new Helm{pointing=true,cursor=CursorAt(b.p),shoot=true};
+            g.GunAim(a,out _,out bool throughRock);
+            int hp=b.hp;
+            yield return new WaitForSeconds(.07f);g.testInput=default;
+            yield return new WaitForSeconds(.85f);
+            Check("cursor cannot acquire or shoot through an island",!throughRock&&b.hp==hp);
+            g.Home();yield return null;
+        }
         IEnumerator Coast(){
             // A live full-speed transfer. A swept center line and personal
             // lockout prevent a parked boat from farming the passage.
@@ -370,6 +434,7 @@ namespace Regatta
             Check("clock ignores fractional tick after horn",Deck.Elapsed(120.004f)=="2:00"&&Deck.Elapsed(90.007f)=="1:30");
             g.Home();yield return null;
             yield return Guns();
+            yield return DriveBy();
             yield return Coast();
             Check("no exceptions",exceptions==0);
             Record($"RESULT {checks-failures}/{checks} passed, {failures} failed");

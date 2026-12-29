@@ -127,16 +127,21 @@ namespace Regatta
 
         // Aimed on release, never homes. The arc is swept against both the
         // shoreline and moving hulls so a miss can be dodged or intercepted.
-        public void Fling(Skiff b){
+        public void Fling(Skiff b)=>Fling(b,Pointer(b));
+        internal void Fling(Skiff b,Vector2? pointer){
             if(!broadside||page!=Page.Run||b.dead>0||time<volleys[b.id].reload)return;
             if(b.cargo==0){if(b.bot==null)b.Say("Out of pies",.65f);return;}
-            var from=b.p+Vector3.up*1.58f+b.f*1.65f;
-            var end=from+b.f*47-Vector3.up*.82f;
+            var aim=pointer.HasValue?ResolveAim(b,pointer):default;
+            var bearing=pointer.HasValue?Flat(aim.dir).normalized:b.f;
+            var from=b.p+Vector3.up*1.58f+bearing*1.65f;
+            var end=from+bearing*47-Vector3.up*.82f;
+            if(pointer.HasValue)
+                end=b.p+bearing*Clamp(Flat(aim.dir*aim.range).magnitude,4,48)+Vector3.up*.87f;
             float best=float.MaxValue;
             foreach(var o in boats){
-                if(o==b||o.dead>0||o.guard>0)continue;
-                var d=Flat(o.p-b.p);float len=d.magnitude,dot=Vector3.Dot(d.normalized,b.f);
-                if(len>46||dot<.85f||Physics.Linecast(from,o.p+Vector3.up,1<<terrain))continue;
+                if(o==b||o.dead>0||(pointer.HasValue?o!=aim.target:o.guard>0))continue;
+                var d=Flat(o.p-b.p);float len=d.magnitude,dot=Vector3.Dot(d.normalized,bearing);
+                if(len>46||(!pointer.HasValue&&dot<.85f)||Physics.Linecast(from,o.p+Vector3.up,1<<terrain))continue;
                 float cost=len+(1-dot)*108;
                 if(cost>=best)continue;
                 best=cost;
@@ -149,7 +154,7 @@ namespace Regatta
             pie.localScale=Vector3.one*1.65f;
             flights.Add(new Pastry{owner=b,art=pie,origin=from,end=end,start=time,duration=Clamp(Dist(end,from)/55,.09f,.97f),aerial=b.p.y>=1.5f});
             b.cargo--;volleys[b.id].reload=time+.82f;
-            b.rb.AddForce(-b.f*1.45f,ForceMode.VelocityChange);
+            b.rb.AddForce(-bearing*1.45f,ForceMode.VelocityChange);
             fx.Pop("punch",from,b.id);
         }
         void TickFling(float dt){

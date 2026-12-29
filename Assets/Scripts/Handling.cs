@@ -28,6 +28,9 @@ namespace Regatta
         public float turn,gas,pitch,roll;
         public bool slide,boost,jump,fire,rear;
         public bool shoot,shootDown,fireDown,pie;
+        // Pilot one's normalized camera viewport, origin at lower left.
+        public Vector2 cursor;
+        public bool pointing;
         public int change;
         static readonly string[,] axes={{"Pad1Axis0","Pad1Axis1","Pad1Axis2","Pad1Axis3"},{"Pad2Axis0","Pad2Axis1","Pad2Axis2","Pad2Axis3"}};
         public static Helm Read(int id,int pad,bool jumpQueued,bool broadside)

@@ -170,7 +170,7 @@ namespace Regatta
                 child.localPosition=offset;
             }
         }
-        public static void PoseBoat(GameObject root,float time,float steer,float speed,bool boosting)
+        public static void PoseBoat(GameObject root,float time,float steer,float speed,bool boosting,float glance=0)
         {
             if(!root || !rigs.TryGetValue(root,out var a) || !a.head)return;
             float t=time+a.phase, v=Mathf.Clamp01(Mathf.Abs(speed)/23f);
@@ -178,7 +178,7 @@ namespace Regatta
             float lean=Mathf.Clamp(steer,-1f,1f);
             a.head.localPosition=a.headRest+new Vector3(.09f*lean,.026f*bob+.012f*v*flutter,.036f*v);
             a.head.localRotation=Quaternion.Euler((boosting?10f:3f)*v+2.1f*bob,
-                lean*24f+Mathf.Sin(2.8f*t)*3f,-lean*11f+1.8f*Mathf.Sin(3.3f*t));
+                Mathf.Clamp(lean*24f+glance,-65,65)+Mathf.Sin(2.8f*t)*3f,-lean*11f+1.8f*Mathf.Sin(3.3f*t));
             a.wheel.localRotation=Quaternion.AngleAxis(-lean*56f,new Vector3(0f,.359f,.933f));
             a.tail.localRotation=Quaternion.Euler(2.4f*Mathf.Sin(t*4.3f),lean*4.4f+Mathf.Sin(t*5f)*3.3f,0f);
             a.scarf.localRotation=Quaternion.Euler((boosting?26f:15f)*v-4f+flutter*6f,
@@ -191,7 +191,7 @@ namespace Regatta
             t.localScale=new Vector3(1f,1f,d.magnitude);
             t.localRotation=Quaternion.LookRotation(d,Vector3.up);
         }
-        public static void PoseWeapon(GameObject root,float time,float punch)
+        public static void PoseWeapon(GameObject root,float time,float punch,float yaw=0)
         {
             if(!root || !rigs.TryGetValue(root,out var a) || a.weapon<0)return;
             float k=Mathf.Clamp01(punch), mid=Mathf.Sin(k*Mathf.PI);
@@ -221,8 +221,8 @@ namespace Regatta
                     hand.localRotation=Quaternion.Euler(0f,s*31f*k,s*18f*k);
                     hand.localScale=Vector3.one*(1f+.28f*k);
                 } else if(a.weapon==1) {
-                    hand.localPosition=new Vector3(1.37f*s,1.049f,.557f-.303f*k);
-                    hand.localRotation=Quaternion.Euler(-9f*k+1.4f*sw,0,0);
+                    hand.localRotation=Quaternion.Euler(-9f*k+1.4f*sw,yaw,0);
+                    hand.localPosition=new Vector3(1.37f*s,1.049f,.557f)-Course.Dir(yaw)*(.303f*k);
                 } else if(a.weapon==2) {
                     Vector3 anchor=new Vector3(1.31f*s,.817f,-.13f);
                     var to=new Vector3(s*(1.916f+.434f*k+.381f*mid),.91f-.218f*k+.038f*sw,-.207f-3.443f*k);

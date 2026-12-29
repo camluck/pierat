@@ -55,16 +55,27 @@ namespace Regatta
         // fresh press, never the last frame of held automatic fire.
         const float PressWindow=.12f;
         float shotUntil=-1,toolUntil=-1,pieUntil=-1;
+        Vector2? pressedShot,pressedPie;
+        internal RaceDirector.Aim sight;
+        float lookAcross;
         public void ClearInput(){
             cmd=default;
             shotUntil=toolUntil=pieUntil=-1;
+            pressedShot=pressedPie=null;
+            sight=default;lookAcross=0;
         }
         public void ApplyInput(Helm input){
             if(dead>0)return;
             if(input.change==0)input.change=cmd.change;
-            if(input.shootDown)shotUntil=g.time+PressWindow;
+            if(input.shootDown){
+                shotUntil=g.time+PressWindow;
+                pressedShot=input.pointing?input.cursor:(Vector2?)null;
+            }
             if(input.fireDown)toolUntil=g.time+PressWindow;
-            if(input.pie)pieUntil=g.time+PressWindow;
+            if(input.pie){
+                pieUntil=g.time+PressWindow;
+                pressedPie=input.pointing?input.cursor:(Vector2?)null;
+            }
             cmd=input;
         }
         void UseWeapons(){
@@ -75,12 +86,15 @@ namespace Regatta
             }
             if(!g.broadside||bot!=null)return;
             if((cmd.shoot||shotUntil>=g.time)&&ready[1]<=g.time){
-                g.Shoot(this);
+                // A released tap keeps its original aim through the short
+                // cooldown buffer. An automatic burst follows the live sight.
+                if(cmd.shoot)g.Shoot(this);
+                else g.Shoot(this,pressedShot);
                 shotUntil=-1;
             }
             if(pieUntil>=g.time&&g.volleys[id].reload<=g.time){
                 pieUntil=-1;
-                g.Fling(this);
+                g.Fling(this,pressedPie);
             }
         }
         public Rigidbody rb;
@@ -188,14 +202,16 @@ namespace Regatta
             elastic?.Burst(g.time);
             if(!alive)return;
             if(cargo!=visible){if(visible>0)tray[visible-1].SetActive(false);if(cargo>0)tray[cargo-1].SetActive(true);visible=cargo;}
-            RegattaArt.PoseBoat(rig,g.time,cmd.turn,speed,boost);
+            float yaw=cmd.pointing?Vector3.SignedAngle(f,Flat(sight.dir),Vector3.up):0;
+            lookAcross=Lerp(lookAcross,Clamp(yaw,-58,58),1-Exp(-16*Time.deltaTime));
+            RegattaArt.PoseBoat(rig,g.time,cmd.turn,speed,boost,lookAcross);
             float strike=Max(kick,active>0?1:0);
             if(elastic!=null){
                 if(weapon==0)strike=SmoothStep(0,1,kick/.46f);
                 if(weapon==2||weapon==4)strike=SmoothStep(0,1,active/.14f);
                 if(weapon==3)strike=SmoothStep(0,1,active/.12f)*(.85f+.15f*Cos((.48f-active)*34));
             }
-            RegattaArt.PoseWeapon(tools[weapon],g.time,strike);
+            RegattaArt.PoseWeapon(tools[weapon],g.time,strike,yaw);
             elastic?.Pose(g.time,strike);
             cord.enabled=reel>0;
             if(cord.enabled){

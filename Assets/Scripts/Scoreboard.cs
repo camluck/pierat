@@ -132,7 +132,8 @@ namespace Regatta {
                 Hint(i==0?"SHIFT":"/","Boost",-138,66);
                 Hint(i==0?"E":".","Slide",-13,31);
                 Hint(i==0?"SPACE":",","Jump",107,75);
-                Hint(i==0?"V":"J","Target",236,31);
+                if(g.broadside&&i==0)Hint("MOUSE","Aim",238,68);
+                else Hint(i==0?"V":"J","Target",236,31);
             }else if(g.practice||g.time<11){
                 string help=g.broadside?"Ride a rail into a ring for +20 extra":g.practice?"R   Reset      1–6   Weapons       H   Hide       ESC   Pause":b.cargo>0&&!g.race?"Cross the gold ring to deliver":"H   Hide hints       ESC   Pause";
                 Plate(mid,y,g.practice?488:328,35,shadow,5);Tag(help,mid,y,16,frost);
@@ -202,6 +203,7 @@ namespace Regatta {
                 }
                 if(g.broadside&&g.page==Page.Run){Fight(b,cam,w,h);PortGuide(b,cam,w,h);}
                 Hints(i,b,center,h);
+                if(g.broadside&&g.page==Page.Run)Sight(b,cam,w,h);
                 if(b.shock>0){
                     Plate(center,4,w,9,new Color(1,.12f,.1f,b.shock),0);Plate(center,h-4,w,9,new Color(1,.12f,.1f,b.shock),0);
                 }

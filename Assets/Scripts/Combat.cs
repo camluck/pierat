@@ -89,38 +89,12 @@ namespace Regatta
         }
         static float ShotSpeed(Skiff a)=>49+a.speed*.42f;
 
-        // One solution for the sight and the trigger. Lead a visible boat only
-        // if we can intercept inside the forward arc. No steering after launch.
-        internal Vector3 GunAim(Skiff a,out float range,out bool assisted){
-            var top=a.p+Vector3.up;
-            Vector3 aim=a.f;
-            range=38;assisted=false;
-            float speed=ShotSpeed(a),best=.96f;
-            foreach(var b in boats){
-                if(b==a||b.dead>0||b.guard>0)continue;
-                Vector3 d=b.p-a.p;
-                if(d.sqrMagnitude>46*46)continue;
-                float dot=Vector3.Dot(a.f,d.normalized);
-                if(dot<best||Physics.Linecast(top,top+d,1<<terrain))continue;
-                var v=b.rb.linearVelocity;
-                // Solve |d + vt| = muzzle offset + speed*t for positive t.
-                float c=d.sqrMagnitude-2.7f*2.7f;
-                float r=Vector3.Dot(d,v)-2.7f*speed;
-                float f=speed*speed-v.sqrMagnitude;
-                if(f<=0)continue;
-                float t=c>0?(r+Sqrt(r*r+f*c))/f:0;
-                Vector3 lead=d+v*t;
-                if(t>1.22f||Vector3.Dot(a.f,lead.normalized)<.94f||
-                   Physics.SphereCast(top,.46f,lead.normalized,out _,lead.magnitude,1<<terrain))continue;
-                best=dot;assisted=true;range=lead.magnitude;aim=lead.normalized;
-            }
-            return aim;
-        }
         // Dedicated primary fire must never switch or animate the mounted tool.
-        internal void Shoot(Skiff a){
+        internal void Shoot(Skiff a)=>Shoot(a,Pointer(a));
+        internal void Shoot(Skiff a,Vector2? pointer){
             a.ready[1]=time+Skiff.cooldown[1];
             if(a.weapon==1)a.Strike();
-            LaunchShot(a,GunAim(a,out _,out _));
+            LaunchShot(a,ResolveAim(a,pointer).dir);
         }
         void LaunchShot(Skiff a,Vector3 aim){
             Vector3 top=a.p+Vector3.up;
@@ -133,7 +107,8 @@ namespace Regatta
             var body=go.AddComponent<Rigidbody>();body.useGravity=false;body.linearVelocity=aim*ShotSpeed(a);
             body.angularVelocity=new Vector3(0,3,5);shots.Add(new Shot{owner=a,aerial=a.p.y>=1.5f,rb=body,born=time});
             fx.Pop("cheese",go.transform.position,a.id);
-            a.rb.AddForce(-a.f*.68f,ForceMode.VelocityChange);
+            var recoil=broadside&&a.bot==null?Flat(aim).normalized:a.f;
+            a.rb.AddForce(-recoil*.68f,ForceMode.VelocityChange);
         }
         public void Fire(Skiff a){
             int n=a.weapon;
