@@ -1,5 +1,7 @@
 # Rivet Rats
 
+[Play in your browser](https://camluck.github.io/pierat-play/rivet-rats/?v=7406b75) · [Start muted](https://camluck.github.io/pierat-play/rivet-rats/?v=7406b75&mute=1)
+
 Pick a mouse, bolt a weapon onto a rolling chassis and win three rounds in the Foundry. This Unity branch is a separate game built around the mouse pilots, painted materials, punch glove, typefaces and soundtrack from Pie-Rat. The arena, machines, controls, combat simulation, effects and series are new.
 
 ## Getting started
