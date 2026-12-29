@@ -8,8 +8,8 @@
 <style>
 @font-face{font-family:Rivet;src:url(Barlow.ttf)}@font-face{font-family:Inter;src:url(Inter.ttf)}
 *{box-sizing:border-box}body{margin:0;background:#060a10;color:#fff3d8;font:14px Inter,Arial,sans-serif;display:grid;place-items:center;height:100dvh;overflow:hidden}
-#stage{width:min(100vw,calc(177.77778dvh - 73px));position:relative;display:grid;grid-template-rows:auto 41px}
-canvas{width:100%;aspect-ratio:16/9;display:block;outline:none;height:auto;background:#101824}
+#stage{width:min(100vw,calc(177.77778dvh - 73px));position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 41px}
+canvas{width:100%;min-width:0;min-height:0;aspect-ratio:16/9;display:block;outline:none;height:auto;background:#101824}
 #stage:fullscreen{display:grid;width:100vw;height:100dvh;background:#03070d;place-items:center;grid-template-rows:100%}
 #stage:fullscreen canvas{width:min(100vw,177.77778dvh)}
 #stage:fullscreen footer,[hidden]{display:none!important}
