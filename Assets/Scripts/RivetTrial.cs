@@ -1,0 +1,159 @@
+#if UNITY_STANDALONE || UNITY_EDITOR
+using System;
+using System.IO;
+using System.Collections;
+using UnityEngine;
+using static Regatta.RivetFight;
+
+namespace Regatta
+{
+    // Only enabled by the standalone trial command. Simulate controls with
+    // the shipped code, render the real HUD, and keep the player silent.
+    public sealed class RivetTrial : MonoBehaviour
+    {
+        RivetDirector g;
+        string report,output;
+        int checks,failures,exceptions;
+        const int W=1440,H=810;
+        const float dt=1f/120;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot(){
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-rivet-test")<0)return;
+            AudioListener.volume=0;AudioListener.pause=true;
+            var game=FindAnyObjectByType<RivetDirector>();
+            if(!game||!game.test){Debug.LogError("Missing RivetDirector");Application.Quit(2);return;}
+            var trial=game.gameObject.AddComponent<RivetTrial>();
+            trial.g=game;
+            trial.StartCoroutine(trial.Run());
+        }
+        void Record(string line){File.AppendAllText(report,line+"\n");Debug.Log(line);}
+        void Check(string title,bool ok){checks++;if(!ok)failures++;Record((ok?"PASS ":"FAIL ")+title);}
+        void OnLog(string message,string stack,LogType type){
+            if(type!=LogType.Exception)return;
+            exceptions++;File.AppendAllText(report,message+"\n"+stack+"\n");
+            Application.Quit(2);
+        }
+        IEnumerator Frame(string name){
+            g.Present(.016f);
+            yield return null;
+            var canvas=FindAnyObjectByType<Canvas>();
+            var pixels=new Texture2D(W,H,TextureFormat.RGB24,false);
+            var active=RenderTexture.active;
+            var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32);
+            var eye=g.eye;var target=eye.targetTexture;var aspect=eye.aspect;
+            eye.targetTexture=rt;eye.aspect=(float)W/H;
+            eye.Render();
+            eye.targetTexture=target;eye.aspect=aspect;
+            var lens=new GameObject("Capture HUD").AddComponent<Camera>();
+            lens.enabled=false;lens.targetTexture=rt;lens.aspect=(float)W/H;
+            lens.clearFlags=CameraClearFlags.Depth;lens.cullingMask=1<<5;
+            var layers=canvas.GetComponentsInChildren<Transform>(true);
+            foreach(var child in layers)child.gameObject.layer=5;
+            var old=canvas.worldCamera;var mode=canvas.renderMode;float distance=canvas.planeDistance;
+            canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=lens;canvas.planeDistance=1;
+            Canvas.ForceUpdateCanvases();g.Present(0);Canvas.ForceUpdateCanvases();
+            lens.Render();
+            RenderTexture.active=rt;pixels.ReadPixels(new Rect(0,0,W,H),0,0);pixels.Apply();
+            string path=Path.Combine(output,"Rivet-"+name+".png");
+            File.WriteAllBytes(path,pixels.EncodeToPNG());Record("CAPTURE "+path);
+            canvas.renderMode=mode;canvas.worldCamera=old;canvas.planeDistance=distance;
+            RenderTexture.active=active;lens.targetTexture=null;Destroy(lens.gameObject);
+            RenderTexture.ReleaseTemporary(rt);Destroy(pixels);
+        }
+
+
+        static void Close(RivetFight f){
+            f.rigs[0].p=new Vector2(-1.5f,0);
+            f.rigs[1].p=new Vector2(1.5f,0);
+        }
+        void Mechanics(){
+            var f=new RivetFight();
+            var hit=new Stick(Vector2.zero,true);
+            var use=new Stick(Vector2.zero,false,true);
+            for(int i=0;i<Tools.Length;i++){
+                f.Start(new Build(0,0,i,0),default);
+                Close(f);
+                for(int j=0;j<48;j++)f.Tick(dt,hit,default);
+                Check(Tools[i]+" hits once",f.rigs[0].hits==1&&f.rigs[1].hp<Hull[0]);
+                if(i==2)Check("Flipper launches",f.rigs[1].height>1);
+            }
+            f.Start(default,new Build(0,0,0,1));Close(f);
+            f.Tick(dt,hit,use);
+            for(int j=0;j<20;j++)f.Tick(dt,hit,default);
+            Check("Shield blocks",f.rigs[1].shield&&f.rigs[1].hp==Hull[0]);
+            f.Start(new Build(0,0,0,2),default);Close(f);f.Tick(dt,use,default);
+            Check("EMP disables drive",f.rigs[1].stun>.8f);
+            f.Start(default,default);Close(f);f.Tick(dt,new Stick(Vector2.right,false,true),default);
+            for(int j=0;j<10;j++)f.Tick(dt,default,default);
+            Check("Turbo ram",f.rigs[1].hp<Hull[0]&&f.rigs[1].v.x>0);
+            f.Start(default,default);f.rigs[1].p=new Vector2(0,10.5f);
+            f.Tick(dt,default,default);
+            Check("Pit gate protects the opener",!f.done&&f.rigs[1].p.y<10);
+            f.clock=6.01f;f.rigs[1].p=new Vector2(0,10.5f);f.Tick(dt,default,default);
+            Check("Ring out",f.winner==0&&f.reason=="RING OUT");
+            f.Start(default,default);f.rigs[1].p=Pads[0];f.clock=4.6f;
+            f.Tick(dt,default,default);
+            Check("Piston pops bot",f.rigs[1].vy>8);
+            f.Start(default,new Build(0,1,0,1));f.clock=Duration-.001f;
+            f.rigs[0].hp=180;f.rigs[1].hp=195;f.Tick(dt,default,default);
+            Check("Timeout uses percentage",f.winner==0&&f.reason=="ON ARMOR");
+            f.Start(default,default);Close(f);f.rigs[0].hp=f.rigs[1].hp=1;
+            for(int j=0;j<20;j++)f.Tick(dt,hit,hit);
+            Check("Simultaneous KO",f.winner==2&&f.reason=="DOUBLE KO");
+            for(int level=0;level<3;level++){
+                f.Start(default,new Build(0,1,1,1));
+                for(int i=0;i<5460&&!f.done;i++)f.Tick(dt,default,f.Robot(level));
+                Check("CPU plays to finish "+level,f.done&&f.rigs[0].hp<Hull[0]);
+            }
+        }
+        IEnumerator Run(){
+            var args=Environment.GetCommandLineArgs();int idx=Array.IndexOf(args,"-trial-output");
+            output=idx>=0&&idx+1<args.Length?args[idx+1]:Application.temporaryCachePath;
+            Directory.CreateDirectory(output);
+            report=Path.Combine(output,"RivetTrial.txt");File.WriteAllText(report,"Rivet Rats\n");
+            Application.logMessageReceived+=OnLog;
+            yield return null;
+            Check("Silent boot",g.muted&&AudioListener.pause&&g.page==RivetDirector.Scene.Garage);
+            Mechanics();
+            yield return Frame("Garage");
+            g.local=true;g.NextPilot();
+            Check("Local build handoff",g.editing==1&&g.page==RivetDirector.Scene.Garage);
+            g.Edit(2,1);g.Edit(1,1);
+            yield return Frame("Wedge");
+            g.NextPilot();
+            for(int round=1;round<=3;round++){
+                Check("Round "+round+" repaired",g.round==round&&g.page==RivetDirector.Scene.Count&&g.sim.rigs[1].life==1);
+                g.Present(0);g.Step(2.1f);
+                g.Pause();g.Step(.25f);Check("Pause freezes time",g.sim.clock==0);g.Pause();
+                if(round==1){
+                    g.age=1;
+                    yield return Frame("Arena");
+                }
+                Close(g.sim);
+                for(int i=0;i<26;i++)g.Present(.016f);
+                g.sim.rigs[1].hp=1;
+                for(int i=0;i<48&&!g.sim.done;i++)g.sim.Tick(dt,new Stick(Vector2.zero,true),default);
+                g.Finish();
+                Check("Win awarded once",g.wins[0]==round&&g.page==RivetDirector.Scene.Verdict);
+                if(round==1){
+                    for(int i=0;i<7;i++){g.Step(.016f);g.Present(.016f);}
+                    yield return Frame("Impact");
+                }
+                g.age=1.5f;
+                if(round<3){
+                    g.Between();if(round==1)yield return Frame("PitStop");
+                    int old=g.parts[0].tool;g.Refit(2);g.Refit(0);
+                    Check("Single weapon swap",g.parts[0].tool==(old+1)%Tools.Length);
+                }
+            }
+            Check("First to three",g.IsChampion&&g.wins[1]==0);
+            yield return Frame("Champion");
+            g.Replay();Check("Rematch",g.round==1&&!g.IsChampion&&g.wins[0]==0);
+            g.NewSeries();Check("Return to garage",g.page==RivetDirector.Scene.Garage);
+            Application.logMessageReceived-=OnLog;
+            Record(checks+" checks, "+failures+" failures, "+exceptions+" exceptions");
+            Application.Quit(failures+exceptions==0?0:1);
+        }
+    }
+}
+#endif

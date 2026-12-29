@@ -28,7 +28,7 @@ namespace Regatta
         readonly List<Vector3> verts=new List<Vector3>(8192), normals=new List<Vector3>(8192);
         readonly List<Color> colors=new List<Color>(8192);
         readonly List<int> tris=new List<int>(12288);
-        readonly Transform[] crowd=new Transform[3], pads=new Transform[2], flash=new Transform[2], meters=new Transform[12], wins=new Transform[6], victory=new Transform[2], furnaces=new Transform[2];
+        readonly Transform[] gates=new Transform[2], crowd=new Transform[3], pads=new Transform[2], flash=new Transform[2], meters=new Transform[12], wins=new Transform[6], victory=new Transform[2], furnaces=new Transform[2];
         readonly Vector3[] pistons={V(-5,0,4),V(5,0,-4)};
         readonly System.Random rng=new System.Random(6301);
         float Noise()=> (float)rng.NextDouble();
@@ -246,6 +246,13 @@ namespace Regatta
                 Dash(t+V(-.52f,0,-.56f),t,.23f,trims[0]);Dash(t,t+V(.52f,0,-.56f),.23f,trims[0]);
             }
             Flush("Ring out "+i);
+            Box(V(0,.46f,.27f),5.92f,1.12f,.54f,iron);
+            Box(V(0,.96f,.25f),5.94f,.18f,.62f,gold);
+            for(int k=-4;k<=4;k++){
+                var p=V(k*.62f,.3f,-.025f);
+                Dash(p-X*.16f,p+X*.16f+Y*.43f,.22f,hot,true);
+            }
+            gates[i]=Flush("Furnace gate "+i,true);
         }
 
         void Rail(Vector3 a,Vector3 b){
@@ -416,9 +423,10 @@ namespace Regatta
             }
         }
         static void Lit(Transform t,bool state){if(t.gameObject.activeSelf!=state)t.gameObject.SetActive(state);}
-        public void Tick(float time,float warning,float pulse,int round,int side,int leftWins,int rightWins){
+        public void Tick(float time,float warning,float pulse,int round,int side,int leftWins,int rightWins,float matchClock=0){
             float rise=Clamp01(pulse);
             for(int t=0;t<2;t++){
+                gates[t].localPosition=-Y*(2.1f*SmoothStep(0,1,InverseLerp(5.67f,6,matchClock)));
                 pads[t].localPosition=pistons[t]+Y*(1.44f*rise);
                 Lit(flash[t],rise>.01f||warning>.62f&&Sin(time*28)>0);
                 for(int j=0;j<6;j++)Lit(meters[t*6+j],rise>.01f||warning>(j+.2f)/6);

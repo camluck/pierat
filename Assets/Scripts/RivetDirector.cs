@@ -293,7 +293,7 @@ namespace Regatta
                 var jolt=new Vector3(Sin(149*elapsed),Cos(165*elapsed),0)*(.28f*shake*shake);
                 eye.transform.position=focus+jolt-eye.transform.forward*lens;
             }
-            bowl.Tick(elapsed,Inspect?0:sim.warning,Inspect?0:sim.pulse,round,finished&&Winner<2?Winner:-1,wins[0],wins[1]);
+            bowl.Tick(elapsed,Inspect?0:sim.warning,Inspect?0:sim.pulse,round,finished&&Winner<2?Winner:-1,wins[0],wins[1],Inspect?0:sim.clock);
             fx.Tick(t*rate,page==Scene.Fight?sim.rigs[0].v.magnitude/17:0,shake,muted||pause);
             music.volume=MoveTowards(music.volume,pause?.055f:page==Scene.Fight?.27f:.16f,dt*.56f);
             DrawPage();

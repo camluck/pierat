@@ -16,11 +16,11 @@ namespace Regatta {
         public static readonly string[] Tools={"Buzzsaw","Hammer","Flipper","Punch"};
         public static readonly string[] Mods={"Turbo","Shield","EMP"};
         public static readonly Vector2[] Pads={new Vector2(-5,4),new Vector2(5,-4)};
-        public static readonly int[] Hull={95,145,115};
+        public static readonly int[] Hull={192,261,219};
         public static readonly float[] Pace={14.8f,10.8f,12.4f},Mass={.85f,1.32f,1.05f};
-        public static readonly float[] Reload={.55f,1.4f,1.08f,.9f},Warm={.08f,.27f,.145f,.13f},Reach={2.9f,3.7f,2.65f,4.4f},Cooldown={3.3f,5.2f,4.8f};
-        public static readonly int[] Damage={12,33,15,19};
-        static readonly float[] Force={6.2f,14,16.4f,16},Cone={-.12f,.59f,.4f,.79f};
+        public static readonly float[] Reload={.55f,1.4f,1.08f,.9f},Warm={.08f,.27f,.145f,.13f},Reach={2.9f,3.7f,2.92f,4.08f},Cooldown={3.3f,5.2f,4.8f};
+        public static readonly int[] Damage={12,32,18,16};
+        static readonly float[] Force={5.9f,12.6f,14.7f,13},Cone={-.12f,.59f,.4f,.79f};
         public struct Stick {
             public Vector2 drive;
             public bool attack,gadget;
@@ -155,7 +155,7 @@ namespace Regatta {
             }else if(a.flip>0)a.flip=Min(1,a.flip+dt*a.flipRate);
         }
         void Swing(Rig a,Rig b){
-            if(a.hp<=0||!a.striking||a.wind>0)return;
+            if(!a.striking||a.wind>0)return;
             a.striking=false;a.beam=1;
             var d=b.p-a.p;var f=d.normalized;
             if(d.magnitude>Reach[a.tool]+b.radius*.78f||Vector2.Dot(a.nose,f)<Cone[a.tool]||
@@ -183,7 +183,7 @@ namespace Regatta {
             var hitter=left>=right?a:b;var victim=hitter==a?b:a;
             var dir=hitter==a?normal:-normal;
             bool boosted=hitter.mod==0&&hitter.active>0;
-            int dmg=RoundToInt(Clamp((closing-5)*.45f,2,12))+(boosted?7:0)+(hitter.frame==2?4:0);
+            int dmg=RoundToInt(Clamp((closing-5)*.33f,2,12))+(boosted?6:0)+(hitter.frame==2?4:0);
             if(Abs(left-right)<2.5f)Hit(hitter,-dir,dmg,3,1,0,victim);
             Hit(victim,dir,dmg,boosted?10:5,hitter.frame==2?5:2,0,hitter);
             if(boosted)hitter.active=0;
@@ -199,14 +199,14 @@ namespace Regatta {
                 a.v-=n*speed*1.52f;
                 if(speed>8&&a.lockout<=0){
                     a.lockout=.38f;
-                    if(a.stun>0||a.height>.25f)Hit(a,-n,RoundToInt(speed*.63f),2,1.6f,0);
+                    if(a.stun>0||a.height>.25f)Hit(a,-n,RoundToInt(speed*.48f),2,1.6f,0);
                     else Emit(a,a.p+n*r,-n,speed/24,0);
                 }
             }
             Wall(new Vector2(Sign(a.p.x),0),16);
             Wall(new Vector2(Sign(a.p.x),Sign(a.p.y))*.70710678f,22*.70710678f);
             float gap=3f;
-            if(Abs(a.p.x)>=gap)Wall(new Vector2(0,Sign(a.p.y)),10);
+            if(clock<6||Abs(a.p.x)>=gap)Wall(new Vector2(0,Sign(a.p.y)),10);
             else{
                 if(Abs(a.p.y)>10.1f){a.hp=0;a.outside=true;a.cause="RING OUT";return;}
                 var edge=new Vector2(Sign(a.p.x)*gap,Sign(a.p.y)*10);
@@ -228,7 +228,10 @@ namespace Regatta {
             if(t>.48f){padTime+=sudden?2.5f:5;fired[0]=fired[1]=0;warning=0;}
             var x=rigs[0];var y=rigs[1];
             Drive(x,y,a,dt);Drive(y,x,b,dt);
-            Swing(x,y);Swing(y,x);Bodies(x,y);Bounds(x);Bounds(y);
+            // Both weapons can land on a simultaneous contact, including a double KO.
+            bool trade=x.striking&&y.striking&&x.wind<=0&&y.wind<=0;
+            Swing(x,y);if(trade)y.striking=true;Swing(y,x);
+            Bodies(x,y);Bounds(x);Bounds(y);
             if(x.hp<=0||y.hp<=0){
                 winner=x.hp==y.hp?2:x.hp>y.hp?0:1;reason=winner==2?"DOUBLE KO":rigs[1-winner].cause;
             }else if(remaining<=0){

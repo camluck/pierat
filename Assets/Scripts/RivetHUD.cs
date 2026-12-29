@@ -197,6 +197,9 @@ namespace Regatta
             if(sim.warning>.12f&&!sim.done){
                 Cut(720,754,315,41,black);
                 Label(sim.pulse>.01f?"PISTONS   /   LIVE":"PISTONS   /   STAND CLEAR",720,754,22,gold);
+            }else if(page==Scene.Fight&&sim.clock>=5&&sim.clock<7.3f){
+                Cut(720,754,315,41,black);
+                Label(sim.clock<6?"PITS OPENING":"PITS LIVE",720,754,22,gold);
             }else if(page==Scene.Fight&&sim.clock<5){
                 Cut(720,754,445,40,strip);
                 Label(local?"WASD   /   Arrow keys to drive":"WASD to drive     /     Hold Space to attack",720,754,17,paper,false);
@@ -316,6 +319,7 @@ namespace Regatta
             bool confirm=Tap(KeyCode.Return)||Tap(KeyCode.KeypadEnter);
             if(!click&&!confirm&&dx==0)return;
             int id=click?hot:cursorRow;
+            if(confirm&&!click&&page==Scene.Garage&&id>=1&&id<=5)id=0;
             if(dx!=0&&!toggle[id])return;
             if(click&&toggle[id]){
                 cursorRow=id;
