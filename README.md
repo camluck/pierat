@@ -1,10 +1,10 @@
 # Pie-Rat Bomb Brigade
 
-**[Play the original 07](https://camluck.github.io/pierat-play/?v=07)** · **[Try Hot Pie](https://camluck.github.io/pierat-play/hot-pie/)** · **[Play Broadside](https://camluck.github.io/pierat-play/broadside/)**
+**[Play the original 07](https://camluck.github.io/pierat-play/?v=07)** · **[Try Hot Pie](https://camluck.github.io/pierat-play/hot-pie/)** · **[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · **[Play Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2)**
 
 ## Variant gallery
 
-Five playable Unity experiments. For a quick comparison, run the opening lane in **07** and **Hot Pie**. When another loaded boat cuts across your bow, decide whether to make the safe delivery or turn and chase.
+Six playable Unity experiments. For a quick comparison, run the opening lane in **07** and **Hot Pie**. When another loaded boat cuts across your bow, decide whether to make the safe delivery or turn and chase.
 
 | Play in browser | What to try | Source |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ Five playable Unity experiments. For a quick comparison, run the opening lane in
 | **[Broadside](https://camluck.github.io/pierat-play/broadside/)** | Score with every hit | [combat/broadside](https://github.com/camluck/pierat/tree/combat/broadside) |
 | **[VECTOR](https://camluck.github.io/vector-play/?v=01)** | Tune the look of your craft and contest deliveries | [sport/vector](https://github.com/camluck/pierat/tree/sport/vector) |
 | **[VELOCITY](https://camluck.github.io/velocity-play/?v=01)** | Fight for one ball in a two-team water sport | [sport/velocity](https://github.com/camluck/pierat/tree/sport/velocity) |
+| **[Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2)** | Build a battle bot and win three rounds in the Foundry | [arena/rivet](https://github.com/camluck/pierat/tree/arena/rivet) |
 
 Each image opens at full size. These are Unity captures. The original frames come from the archived handling tests. The two combat branches use staged encounters in the native player.
 
@@ -70,6 +71,14 @@ Each image opens at full size. These are Unity captures. The original frames com
 | --- | --- | --- |
 | ![Cobalt hydrocraft on a circular showroom platform](Gallery/Velocity-Garage.png) | ![The white orb at midfield under stadium lights](Gallery/Velocity-Orb.png) | ![Boost trail behind a boat closing on the ball near goal](Gallery/Velocity-Contact.png) |
 | Inspect the silhouette on the podium. Team colors take over in the match. | The bright ball stands out against the dark pool. The red goal is straight ahead. | Use the last burst to close the gap. The angle of the bow decides where the ball goes. |
+
+## Rivet Rats
+
+[Play Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2) · [Start muted](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2&mute=1) · [Unity source](https://github.com/camluck/pierat/tree/arena/rivet)
+
+**The mice traded their boats for battle bots.** Pick a chassis, weapon, utility and core, then take on the CPU or a friend on the same keyboard. Win three rounds to take the series. Unlock parts as you fight and swap one at each pit stop. Try a Flipper near an open pit.
+
+Drive with **WASD**, hold **left click** to attack and **right-click** to use your utility.
 
 ## Project layout
 
