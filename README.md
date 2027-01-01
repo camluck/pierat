@@ -1,6 +1,6 @@
 # Rivet Rats
 
-[Play in your browser](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2) · [Start muted](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2&mute=1)
+[Play in your browser](https://camluck.github.io/pierat-play/rivet-rats/?v=laststand) · [Practice with Pi](https://camluck.github.io/pierat-play/rivet-rats/?v=laststand&practice=1&mute=1) · [Start muted](https://camluck.github.io/pierat-play/rivet-rats/?v=laststand&mute=1)
 
 Pick a mouse, bolt a weapon onto a rolling chassis and win three rounds in the Foundry. This Unity branch is a separate game built around the mouse pilots, painted materials, punch glove, typefaces and soundtrack from Pie-Rat. The arena, machines, controls, combat simulation, effects and series are new.
 
@@ -28,7 +28,7 @@ Click the center of a garage row to browse the full shelf. Hover to see a part o
 | Tank, Drill, Shield, Plating | Take a hit on the shield and bore through the front of a Wedge. |
 | Dozer, Magnet, Overdrive, Bearings | Pull a runner back in, then send them flying with the Dozer blade. |
 
-The eight pilots are cosmetic. Steering is screen-relative. Your weapon turns toward a nearby rival, so you can strafe and back away. Rear hits gain 32% damage. A wedge takes 30% less damage through its nose.
+The nine pilots are cosmetic. To pick **Pi**, the chalkboard-green mathematician with round glasses and a pencil behind one ear, press the left arrow on Pip’s mouse row once. Steering is screen-relative. Your weapon turns toward a nearby rival, so you can strafe and back away. Rear hits gain 32% damage. A wedge takes 30% less damage through its nose.
 
 ## Build and earn
 
@@ -48,14 +48,24 @@ Open **Unlocks** to check progress. Every completed round counts, including a lo
 
 ## The Foundry
 
-Two flashing pressure plates launch machines. Both pit gates drop six seconds into each round. The pistons speed up in the closing seconds. Score by destroying the other machine or sending it out through a gate. At 45 seconds, the higher **percentage** of remaining armor wins. Ties and double knockouts award no point.
+Two flashing pressure plates launch machines. Both pit gates drop six seconds into each round. The pistons speed up in the closing seconds. Sending a bot through a gate wins the round immediately. Destroying a single bot inside the ring triggers Last Stand. At 45 seconds, the higher **percentage** of remaining armor wins. Ties and double knockouts award no point.
 
 After each round, both machines get fresh armor. Keep your build or swap one part for any owned alternative, including one just earned. The first driver to three wins takes the series. Rematch keeps the current builds.
+
+## Last Stand
+
+Choose **Practice last stand** in the solo garage to try the chase with your current pilot against a Rookie. Replay as often as you like. Practice does not change scores or unlock progress.
+
+The pilot flies out of the wreck. Once those little boots hit the floor, the pilot has **six seconds** to steal the round. The pistons stop firing. Watch the pit gates.
+
+- **On foot** use your normal movement keys. Right-click or press Shift to roll through the bot. Get behind it and left-click or press Space to smash the gold battery with the wrench. Player two uses L to roll and K to swing.
+- **In the bot** steer your nose toward the pilot to protect your battery. One weapon hit, a moving ram or holding out until the timer expires wins. A pilot can roll through a swing, so watch where they land.
+- A battery break wins the whole round, even against a fully armored bot. Either side can still lose through a gate. A simultaneous knockout stays a draw.
 
 ## Building and testing
 
 The **Rivet Rats** editor menu builds Mac, Windows and Web players. Install the corresponding Unity platform modules. Web output goes into `Builds/Web`. Serve it over HTTP and append `?mute=1` to start silent.
 
-**Test Mac and capture frames** runs a muted standalone player with the real combat code and writes a report and frames to `Builds/Rivet-Trials`. The suite checks all 1,200 build configurations, locked-part previews, shared progress, mouse input buffering, weapon hits, utility behavior, the pit gates, pistons, timed judging, simultaneous knockouts, CPU matches, repairs, refits, a three-win series and rematch.
+**Test Mac and capture frames** runs a muted standalone player with the real combat code and writes a report and frames to `Builds/Rivet-Trials`. The suite checks all 1,200 build configurations, locked-part previews, shared progress, mouse input buffering, weapon hits, utility behavior, the pit gates, pistons, timed judging, simultaneous knockouts, CPU matches, repairs, refits, a three-win series, a rematch, the ejection sequence, dodge timing, both sides of the chase and Pi’s battery break.
 
-The scene name and older Pie-Rat scripts and docs are inherited from Broadside. Rivet Rats uses `RivetDirector` for flow and camera, `RivetCollection` for challenges and unlocks, `RivetFight` for the 120 Hz simulation, `RivetHUD` for menus and scoring, and `RivetBotArt`, `RivetRing` and `RivetFX` for presentation. This version supports solo and local play.
+The scene name and older Pie-Rat scripts and docs are inherited from Broadside. Rivet Rats uses `RivetDirector` for flow and camera, `RivetCollection` for challenges and unlocks, `RivetFight` and `RivetScramble` for the 120 Hz simulation, `RivetHUD` for menus and scoring, and `RivetBotArt`, `RivetRing` and `RivetFX` for presentation. This version supports solo and local play.

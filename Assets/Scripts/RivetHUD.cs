@@ -22,7 +22,7 @@ namespace Regatta
         readonly static string[][] catalogue={Pilots,Frames,Tools,Mods,Cores};
         readonly static string[] slots={"MOUSE","CHASSIS","WEAPON","UTILITY","CORE"};
         readonly static string[][] copy={
-            new[]{"Aviator","Deckhand","Troublemaker","Speed freak","Sweet tooth","Spellcaster","Hothead","Wildcard"},
+            new[]{"Aviator","Deckhand","Troublemaker","Speed freak","Sweet tooth","Spellcaster","Hothead","Wildcard","Mathematician  /  3.14159…"},
             new[]{"Lightweight  /  Fast turns","Heavyweight  /  Extra armor","Armored nose  /  Strong rams","Top speed  /  Light armor","Heavy blade  /  +7 ram damage"},
             new[]{"Wide cuts  /  Rapid hits","Slow windup  /  Heavy damage","Toss rivals into the pits","Long reach  /  Big knockback",
                 "Pierces front armor","360° sweep  /  Covers rear","Pull a rival toward you","Slow bite  /  Crushing damage"},
@@ -145,6 +145,7 @@ namespace Regatta
             L("Click a row to see parts",51,757,16,hint);R("Enter   Fight",514,757,16,paper);
             Box(1008,47,800,2,RGB(0xfaf1ca,80));
             Small(8,"Unlocks    "+Available+" / "+TotalParts,723,48,213);
+            if(!local)Small(11,"Practice last stand",973,48,235);
             Small(9,"Controls",1194,48,125);Small(10,muted?"Unmute":"Mute",1330,48,126);
             StatLine(p);
         }
@@ -180,13 +181,14 @@ namespace Regatta
             L(slots[shelf],45,109,67,paper,true);
             R(CountOwned(shelf)+" / "+catalogue[shelf].Length+" owned",511,114,17,hint);
             for(int i=0;i<catalogue[shelf].Length;i++){
-                float y=195+i*63;
-                bool over=Zone(1+i,282,y,478,60);
+                float y=shelf==0?188+i*55:195+i*63;
+                float rowHeight=shelf==0?51:58;
+                bool over=Zone(1+i,282,y,478,rowHeight+2);
                 bool got=Owned(shelf,i);
                 bool selected=i==pick;
                 Color tone=selected?team:got?paper:hint;
-                Box(282,y,478,58,selected?RGB(0x2a394b):RGB(0x141d2a));
-                if(selected)Box(46,y,5,58,team);
+                Box(282,y,478,rowHeight,selected?RGB(0x2a394b):RGB(0x141d2a));
+                if(selected)Box(46,y,5,rowHeight,team);
                 L(catalogue[shelf][i].ToUpperInvariant(),64,y-10,24,tone,true);
                 L(copy[shelf][i],64,y+13,15,hint);
                 string state=current==i?"FITTED":!got?"LOCKED":Fresh(shelf,i)?"NEW":fromPit?"SWAP":"EQUIP";
@@ -243,12 +245,14 @@ namespace Regatta
                 Box(x-270*s,40,5,25,c);
                 if(i==0)L(Who(i)+"   /   "+NameOf(i),x-254,40,27,paper,true);
                 else R(NameOf(i)+"   /   "+Who(i),x+254,40,27,paper,true);
-                Label(a.hp+"",x+233*s,43,29,c);
+                Label(a.onFoot?"ON FOOT":a.hp+"",x+(a.onFoot?221:233)*s,43,a.onFoot?21:29,a.onFoot?gold:c);
                 Score(i,x+77*s,42);
                 void Meter(float ratio,Color col){
                     float w=538*ratio;Box(x+s*(w-538)*.5f,78,w,22,col);
                 }
-                Meter(1,line);Meter(ghost[i],paper);Meter(a.life,c);
+                Meter(1,line);
+                if(a.onFoot)Meter(sim.standTime/StandDuration,gold);
+                else{Meter(ghost[i],paper);Meter(a.life,c);}
                 for(int j=1;j<10;j++)Box(x-269+j*53.8f,78,3,23,black);
                 float side=i==0?229:1211;
                 Cut(side,755,390,78,strip);
@@ -257,32 +261,37 @@ namespace Regatta
                 for(int j=0;j<2;j++){
                     float px=side-91+182*j;
                     float reload=j==0?a.reload:a.cool;
-                    float max=j==0?ToolDelay(a.build):Cooldown[a.mod];
+                    float max=a.onFoot?(j==0?WrenchReload:DodgeReload):j==0?ToolDelay(a.build):Cooldown[a.mod];
                     float frac=1-Clamp01(reload/max);
                     L(j==0?hit:mod,px-78,734,14,hint,true);
-                    bool full=j==1&&a.mod==5&&a.life>=1;
+                    bool full=!a.onFoot&&j==1&&a.mod==5&&a.life>=1;
                     R(full?"FULL":reload<=0?"READY":(Ceil(reload*10)*.1f).ToString("0.0")+"s",px+78,734,14,reload<=0?c:paper,true);
-                    L((j==0?Tools[a.tool]:Mods[a.mod]).ToUpperInvariant(),px-78,758,22,paper,true);
+                    L(a.onFoot?(j==0?"WRENCH":"DODGE"):(j==0?Tools[a.tool]:Mods[a.mod]).ToUpperInvariant(),px-78,758,22,paper,true);
                     Box(px,780,156,4,line);Box(px-78+78*frac,780,156*frac,4,c);
                 }
                 Vector3 q=eye.WorldToViewportPoint(a.point+Vector3.up*3.02f);
                 float bx=Clamp(q.x*1440,77,1363),by=Clamp((1-q.y)*810,137,676);
-                string tag=a.shield?"BLOCK":a.stun>.42f?"STUN":a.overdrive?"BOOST":a.mod==5&&a.active>0?"HEAL":Who(i);
+                string tag=a.onFoot?(a.dodge>0?"DODGE":Who(i)):a.shield?"BLOCK":a.stun>.42f?"STUN":a.overdrive?"BOOST":a.mod==5&&a.active>0?"HEAL":Who(i);
                 Cut(bx,by,tag.Length>3?85:64,29,c);Label(tag,bx,by,19,black);
             }
             Cut(720,61,195,95,black);
-            Label("ROUND  "+round,720,34,17,hint,false);
-            Label("0:"+CeilToInt(sim.remaining).ToString("00"),720,72,51,sim.sudden?orange:paper);
-            if(sim.warning>.12f&&!sim.done){
-                Cut(720,754,315,41,black);
-                Label(sim.pulse>.01f?"PISTONS   /   LIVE":"PISTONS   /   STAND CLEAR",720,754,22,gold);
-            }else if(page==Scene.Fight&&sim.clock>=5&&sim.clock<7.3f){
-                Cut(720,754,315,41,black);
-                Label(sim.clock<6?"PITS OPENING":"PITS LIVE",720,754,22,gold);
-            }else if(page==Scene.Fight&&sim.clock<5){
-                Cut(720,754,528,40,strip);
-                Label(local?"WASD   /   Arrow keys to drive":"WASD drive    /    Left click attack    /    Right click utility",720,754,17,paper,false);
+            if(sim.lastStand){
+                Label("LAST STAND",720,34,22,gold);
+                Label((Ceil(10*sim.standTime)*.1f).ToString("0.0")+"s",720,72,48,sim.standTime<2?orange:paper);
+                bool hunt=sim.runner==1&&!local;
+                Cut(720,754,554,76,black);
+                Stripe(466,754,gold,2,41);
+                L(hunt?"PROTECT THE BATTERY":NameOf(sim.runner)+"   /   BREAK THE BATTERY",501,739,25,gold,true);
+                L(hunt?"Tag the pilot or survive until time runs out.":local?"Dodge through and hit the gold pack. One tag ends it.":"Dodge through the bot. Hit the gold pack on its back.",501,767,16,paper);
+                if(sim.launch>0){
+                    Cut(720,166,440,58,gold);
+                    Label(NameOf(sim.runner)+" EJECTED",720,166,40,black);
+                }
+            }else{
+                Label("ROUND  "+round,720,34,17,hint,false);
+                Label("0:"+CeilToInt(sim.remaining).ToString("00"),720,72,51,sim.sudden?orange:paper);
             }
+            if(!sim.lastStand)ArenaHint();
             foreach(var pop in pops){
                 if(pop.until<=elapsed)continue;
                 float t=(pop.until-elapsed)/.68f;
@@ -293,10 +302,22 @@ namespace Regatta
                 if(size<9)continue;
                 Label(pop.msg,x+2,y+3,size,black);Label(pop.msg,x,y,size,gold);
             }
-            if(page==Scene.Count||page==Scene.Fight&&age<.5f){
+            if(page==Scene.Count||page==Scene.Fight&&age<.5f&&!sim.lastStand){
                 string t=page==Scene.Count?(wait>1.4f?"3":wait>.7f?"2":"1"):"FIGHT!";
                 Cut(720,368,365,98,gold);Label(t,720,367,76,black);
-                Cut(720,443,482,42,black);Label("BREAK THEIR BOT OR PUSH IT INTO A PIT",720,444,23,paper);
+                Cut(720,443,482,42,black);Label("WRECK THE BOT, THEN TAG THE PILOT",720,444,23,paper);
+            }
+        }
+        void ArenaHint(){
+            if(sim.warning>.12f&&!sim.done){
+                Cut(720,754,315,41,black);
+                Label(sim.pulse>.01f?"PISTONS   /   LIVE":"PISTONS   /   STAND CLEAR",720,754,22,gold);
+            }else if(page==Scene.Fight&&sim.clock>=5&&sim.clock<7.3f){
+                Cut(720,754,315,41,black);
+                Label(sim.clock<6?"PITS OPENING":"PITS LIVE",720,754,22,gold);
+            }else if(page==Scene.Fight&&sim.clock<5){
+                Cut(720,754,528,40,strip);
+                Label(local?"WASD   /   Arrow keys to drive":"WASD drive    /    Left click attack    /    Right click utility",720,754,17,paper,false);
             }
         }
         void Sheet(string brow,string title,Color c,float width=746){
@@ -305,14 +326,29 @@ namespace Regatta
             Box(720,128,width,5,c);Stripe(770-width/2,173,c,3,18);
             L(brow,820-width/2,173,17,c);Label(title,720,239,66,paper);
         }
+        void DrillMenu(bool result){
+            bool won=result&&Winner==0;
+            string title=!result?"LAST STAND":won?"ROUND STOLEN":sim.reason;
+            Sheet("PRACTICE    /    "+NameOf(0)+"    /    SIX SECONDS",title,gold,805);
+            string[] hints={"Run toward the bot with WASD.","Right-click to roll through it just before contact.","Hold left click to smash the gold battery on its back."};
+            for(int i=0;i<3;i++){
+                int y=310+i*47;
+                Label("0"+(i+1),389,y,20,gold);
+                L(hints[i],423,y,19,paper);
+            }
+            Label("One tag ends the chase. Practice keeps your unlocks unchanged.",720,465,16,hint,false);
+            Button(0,result?"TRY AGAIN":"START PRACTICE",720,545,610,65,true);
+            Button(1,"BACK TO GARAGE",720,620,610,51);
+        }
         void Results(){
             bool draw=Winner==2;Color tint=draw?gold:teams[Winner];
             if(age<1.07f){
                 if(age>.21f){
-                    Cut(720,603,495,96,tint);Label(sim.reason,720,603,62,black);
+                    Cut(720,603,Max(495,sim.reason.Length*34+80),96,tint);Label(sim.reason,720,603,62,black);
                 }
                 return;
             }
+            if(practice){DrillMenu(true);return;}
             Sheet(IsChampion?"SERIES COMPLETE   /   FIRST TO THREE":"ROUND "+round+"   /   "+sim.reason,
                 draw?"DRAW":NameOf(Winner)+(IsChampion?" TAKES IT":" WINS"),tint);
             for(int i=0;i<2;i++){
@@ -359,12 +395,12 @@ namespace Regatta
         }
         void Guide(){
             Sheet("RIVET RATS    /    GARAGE MANUAL","HOW TO FIGHT",gold,874);
-            string[] hints={"Drive","Attack  /  hold to repeat","Utility","Aim","Scoring","Pause   /   Sound   /   Music"};
-            string[] keys={"P1   WASD               P2   Arrows","Left click or Space      P2   K","Right click or Shift      P2   L","Auto-face nearby rivals. Rear hits gain 32%.","KO, pit, or highest armor % at 45s. Win 3.","P or Esc          M          T"};
-            for(int i=0;i<6;i++){
-                float y=313+i*45;
+            string[] hints={"Drive","Attack  /  hold to repeat","Utility","Aim","Last stand","On foot","Scoring","Pause   /   Sound   /   Music"};
+            string[] keys={"P1   WASD               P2   Arrows","Left click or Space      P2   K","Right click or Shift      P2   L","Auto-face nearby rivals. Rear hits gain 32%.","Wrecked? You get 6s to hit the rear battery.","Attack  /  Wrench           Utility  /  Dodge roll","Tag, pit or most armor at 45s. First to 3.","P or Esc          M          T"};
+            for(int i=0;i<hints.Length;i++){
+                float y=295+i*37;
                 L(hints[i],333,y,18,hint);
-                L(keys[i],603,y,18,paper);Box(720,y+22,778,1,metal);
+                L(keys[i],603,y,18,paper);Box(720,y+18,778,1,metal);
             }
             Button(0,"BACK",720,615,585,65,true);
         }
@@ -378,6 +414,7 @@ namespace Regatta
                 case Scene.Garage:Garage();break;
                 case Scene.Parts:PartShelf();break;
                 case Scene.Collection:TrophyShelf();break;
+                case Scene.Drill:DrillMenu(false);break;
                 case Scene.Fight:case Scene.Count:DuelHUD();break;
                 case Scene.Guide:Guide();break;
                 case Scene.Verdict:Results();break;
@@ -386,7 +423,7 @@ namespace Regatta
                     Sheet("RIVET RATS    /    ROUND "+round,"TIME OUT",gold);
                     Button(0,"RESUME",720,349,552,73,true);
                     Button(1,"CONTROLS",720,444,552,62);
-                    Button(2,"END SERIES",720,538,552,62);
+                    Button(2,practice?"END PRACTICE":"END SERIES",720,538,552,62);
                     Label("P or Esc to return",720,629,16,hint,false);
                     break;
             }
@@ -436,8 +473,11 @@ namespace Regatta
                     local=mode==3;if(!local){level=mode;editing=0;}
                 }else if(id==7)RollBuild();
                 else if(id==8)PageTo(Scene.Collection);
+                else if(id==11){PageTo(Scene.Drill);}
                 else if(id==9){beforeGuide=page;PageTo(Scene.Guide);}
                 else{muted=!muted;AudioListener.pause=muted;if(!muted)PlayMusic();}
+            }else if(page==Scene.Drill){
+                if(id==0)StartPractice();else PageTo(Scene.Garage);
             }else if(page==Scene.Collection){
                 if(id==0)PageTo(Scene.Garage);
                 else{

@@ -4,14 +4,14 @@ using static UnityEngine.Mathf;
 namespace Regatta {
     // All distances in metres. Contact resolution, weapon sweeps and AI
     // share one clock, independent of the browser's presentation rate.
-    public sealed class RivetFight {
+    public sealed partial class RivetFight {
         public struct Build {
             public int mouse,frame,tool,mod,core;
             public Build(int m,int f,int t,int u,int core=0){mouse=m;frame=f;tool=t;mod=u;this.core=core;}
             public int Part(int i)=>i==0?mouse:i==1?frame:i==2?tool:i==3?mod:core;
             public void Set(int i,int v){if(i==0)mouse=v;if(i==1)frame=v;if(i==2)tool=v;if(i==3)mod=v;if(i==4)core=v;}
         }
-        public static readonly string[] Pilots={"Pip","Skiff","Pickle","Scamp","Jelly","Miso","Blitz","Toast"};
+        public static readonly string[] Pilots={"Pip","Skiff","Pickle","Scamp","Jelly","Miso","Blitz","Toast","Pi"};
         public static readonly string[] Frames={"Buggy","Tank","Wedge","Sprint","Dozer"};
         public static readonly string[] Tools={"Buzzsaw","Hammer","Flipper","Punch","Drill","Rotor","Magnet","Breaker"};
         public static readonly string[] Mods={"Turbo","Shield","EMP","Repulsor","Overdrive","Repair"};
@@ -45,16 +45,16 @@ namespace Regatta {
             public Build build;
             public int id,hp,hits,damage;
             public int rams,blocks,launches,utilities,weaponHits;
-            public float gadgetBuffer,magneticPull;
+            public float gadgetBuffer,magneticPull,dodge;
             public bool gadgetDown;
             public float yaw,height,vy,hurt,lockout,stun,active,reload,cool,wind,twist,turn,flip,roll,flipRate,beam,buffer;
             public Vector2 p,v;
-            public bool striking,outside;
+            public bool striking,outside,onFoot;
             public string cause="WRECKED";
             public int frame=>build.frame;
             public int tool=>build.tool;
             public int mod=>build.mod;
-            public float radius=>Radii[frame];
+            public float radius=>onFoot?.44f:Radii[frame];
             public float knockback=>build.core==4?.7f:1;
             public bool overdrive=>active>0&&mod==4;
             public float mass=>Mass[frame];
@@ -80,12 +80,14 @@ namespace Regatta {
         Stick cpu;
         public void Start(Build a,Build b){
             rigs=new[]{new Rig(0,a),new Rig(1,b)};clock=0;remaining=Duration;winner=-1;
+            ResetScramble();
             reason="";warning=pulse=ramLock=think=0;padTime=4.5f;cpu=default;
             fired[0]=fired[1]=0;
         }
         public Stick Robot(int difficulty){
             if(think>clock)return cpu;
             think=clock+(difficulty==0?.21f:difficulty==1?.134f:.082f);
+            if(lastStand)return cpu=Chase(difficulty);
             var a=rigs[1];var b=rigs[0];Vector2 d=b.p-a.p;float dist=d.magnitude;
             float cycle=Repeat(clock+1.15f,4.5f);
             Vector2 aim=(d+b.v*Min(dist*.019f,.22f)).normalized;
@@ -123,6 +125,12 @@ namespace Regatta {
         // reuses the solid impact effect, without counting as a weapon or ram.
         const int Push=7;
         void Hit(Rig target,Vector2 dir,int damage,float thrust,float lift,int kind,Rig attacker=null){
+            if(target.onFoot){
+                if(!done&&target.dodge<=0&&standTime<StandDuration-.23f){
+                    Tag(target,dir,kind);
+                }
+                return;
+            }
             if(target.hp<=0||target.outside)return;
             Vector2 contact=target.p-dir*target.radius*.73f;
             bool pull=kind==1&&attacker!=null&&attacker.tool==6;
@@ -175,9 +183,11 @@ namespace Regatta {
             bool charging=a.active>0&&a.mod==0;
             bool target=(dist<6.55f||move.sqrMagnitude<.02f||a.buffer>0||a.striking)&&!charging;
             var aim=target?dir:move;
+            // The survivor must actually steer to guard the exposed rear.
+            if(b.onFoot)aim=charging?Vector2.zero:move;
             float turn=DeltaAngle(a.yaw,Angle(aim));
             a.turn=Clamp(turn/35,-1,1);
-            float rotate=TurnRate[a.frame]*(a.striking?.55f:1);
+            float rotate=TurnRate[a.frame]*(a.striking?.55f:1)*(b.onFoot?.55f:1);
             if(aim.sqrMagnitude>.001f&&a.stun<=0)a.yaw=MoveTowardsAngle(a.yaw,Angle(aim),rotate*dt*(ground?1:.43f));
             a.yaw+=a.twist*dt;a.twist*=Exp(-dt*5);
             if(!free||a.gadgetBuffer<=0||a.cool>0)return false;
@@ -301,6 +311,7 @@ namespace Regatta {
         }
         public void Tick(float dt,Stick a,Stick b){
             if(done)return;
+            if(lastStand){Scramble(dt,runner==0?a:b,runner==0?b:a);return;}
             clock+=dt;remaining=Max(0,Duration-clock);ramLock-=dt;
             float t=clock-padTime;
             warning=Clamp01(1+t/1.28f);pulse=t>=0&&t<.48f?Sin(PI*t/.48f):0;
@@ -320,7 +331,9 @@ namespace Regatta {
             }
             Bodies(x,y);Bounds(x);Bounds(y);
             if(x.hp<=0||y.hp<=0){
-                winner=x.hp==y.hp?2:x.hp>y.hp?0:1;reason=winner==2?"DOUBLE KO":rigs[1-winner].cause;
+                if(x.hp==y.hp){winner=2;reason="DOUBLE KO";}
+                else if(x.outside||y.outside){winner=x.outside?1:0;reason="RING OUT";}
+                else Eject(x.hp<=0?0:1);
             }else if(remaining<=0){
                 int delta=x.hp*MaxHP(y.build)-y.hp*MaxHP(x.build);
                 winner=delta==0?2:delta>0?0:1;reason=delta==0?"DRAW":"ON ARMOR";

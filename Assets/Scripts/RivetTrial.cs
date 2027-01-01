@@ -16,6 +16,7 @@ namespace Regatta
         int checks,failures,exceptions;
         const int W=1440,H=810;
         const float dt=1f/120;
+        static readonly int FightTicks=Mathf.CeilToInt((Duration+LaunchTime+StandDuration)/dt)+4;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot(){
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-rivet-test")<0)return;
@@ -101,6 +102,9 @@ namespace Regatta
             }
             Check("All 1200 builds start with matching stats and respond to input",count==1200);
             var stock=new Build(0,0,0,0);
+            var pi=new Build(8,0,0,0);
+            Check("Pi is pilot nine with standard stats",Pilots.Length==9&&Pilots[8]=="Pi"&&
+                MaxHP(pi)==MaxHP(stock)&&Power(pi)==Power(stock)&&TopSpeed(pi)==TopSpeed(stock));
             var flywheel=new Build(0,0,0,0,1);
             var plating=new Build(0,0,0,0,2);
             var bearings=new Build(0,0,0,0,3);
@@ -122,7 +126,7 @@ namespace Regatta
                     (m+1)%Mods.Length,(count+1)%Cores.Length);
                 f.Start(challenger,cpu);
                 var a=f.rigs[0];var b=f.rigs[1];
-                for(int i=0;i<5460&&!f.done;i++){
+                for(int i=0;i<FightTicks&&!f.done;i++){
                     var path=b.p-a.p;
                     f.Tick(dt,new Stick(path.normalized,path.sqrMagnitude<20,i%97==0),f.Robot(1+count%2));
                     if(!Stable(a)||!Stable(b)){
@@ -220,20 +224,92 @@ namespace Regatta
             f.Tick(dt,default,default);
             Check("Pit gate protects the opener",!f.done&&f.rigs[1].p.y<10);
             f.clock=6.01f;f.rigs[1].p=new Vector2(0,10.5f);f.Tick(dt,default,default);
-            Check("Ring out",f.winner==0&&f.reason=="RING OUT");
+            Check("Ring out skips ejection",f.winner==0&&f.reason=="RING OUT"&&f.runner<0);
             f.Start(default,default);f.rigs[1].p=Pads[0];f.clock=4.6f;
             f.Tick(dt,default,default);
             Check("Piston pops bot",f.rigs[1].vy>8);
             f.Start(default,new Build(0,1,0,1));f.clock=Duration-.001f;
             f.rigs[0].hp=180;f.rigs[1].hp=195;f.Tick(dt,default,default);
-            Check("Timeout uses percentage",f.winner==0&&f.reason=="ON ARMOR");
+            Check("Timeout uses percentage",f.winner==0&&f.reason=="ON ARMOR"&&f.runner<0);
             f.Start(default,default);Close(f);f.rigs[0].hp=f.rigs[1].hp=1;
             for(int j=0;j<20;j++)f.Tick(dt,hit,hit);
-            Check("Simultaneous KO",f.winner==2&&f.reason=="DOUBLE KO");
+            Check("Simultaneous KO skips ejection",f.winner==2&&f.reason=="DOUBLE KO"&&f.runner<0);
             for(int level=0;level<3;level++){
                 f.Start(default,new Build(0,1,1,1));
-                for(int i=0;i<5460&&!f.done;i++)f.Tick(dt,default,f.Robot(level));
+                for(int i=0;i<FightTicks&&!f.done;i++)f.Tick(dt,default,f.Robot(level));
                 Check("CPU plays to finish "+level,f.done&&f.rigs[0].hp<Hull[0]);
+            }
+        }
+        // Start every scramble with an actual lethal strike on a damaged chassis.
+        static void Wreck(RivetFight f,int victim){
+            Close(f);
+            f.rigs[victim].hp=1;
+            var hit=new Stick(Vector2.zero,true);
+            for(int i=0;i<48&&!f.done&&!f.lastStand;i++)
+                f.Tick(dt,victim==0?default:hit,victim==1?default:hit);
+        }
+        static void Land(RivetFight f){
+            // Let the initial landing protection expire before testing hits.
+            int ticks=Mathf.CeilToInt((LaunchTime+.55f)/dt);
+            for(int i=0;i<ticks&&f.lastStand;i++)f.Tick(dt,default,default);
+        }
+        static void FaceOff(RivetFight f,int victim,bool behind){
+            var rat=f.rigs[victim];var bot=f.rigs[1-victim];
+            bot.p=bot.v=rat.v=Vector2.zero;
+            bot.yaw=90;rat.yaw=behind?90:-90;
+            rat.p=bot.nose*(behind?-2.2f:2.2f);
+        }
+        void LastStands(){
+            var f=new RivetFight();
+            var hit=new Stick(Vector2.zero,true);
+            for(int side=0;side<2;side++){
+                f.Start(default,default);Wreck(f,side);
+                Check("Eject P"+(side+1)+" without a point",f.runner==side&&f.lastStand&&
+                    f.launch>0&&f.rigs[side].hp==0&&f.winner==-1);
+                for(int i=0;i<36;i++)f.Tick(dt,default,default);
+                Check("Launch preserves the entire scramble timer",f.launch>0&&f.standTime==StandDuration);
+                Land(f);FaceOff(f,side,true);
+                for(int i=0;i<36&&!f.done;i++)f.Tick(dt,side==0?hit:default,side==1?hit:default);
+                Check("P"+(side+1)+" steals the round from behind",f.winner==side&&f.reason=="BATTERY BREAK");
+                f.Start(default,default);
+                Check("Next round clears ejection",!f.lastStand&&f.runner<0&&f.rigs[side].life==1);
+            }
+            Wreck(f,0);Land(f);FaceOff(f,0,false);
+            for(int i=0;i<36;i++)f.Tick(dt,hit,default);
+            Check("Wrench cannot break the battery from the front",f.lastStand);
+            f.Tick(dt,new Stick(Vector2.up,false,true),default);
+            Check("Utility becomes a dodge on foot",f.rigs[0].dodge>0&&f.rigs[0].cool>0);
+            f.Start(default,default);Wreck(f,0);Land(f);FaceOff(f,0,false);
+            for(int i=0;i<60&&!f.done;i++)f.Tick(dt,default,hit);
+            Check("Bot can tag the runner with a weapon",f.winner==1&&f.reason=="PILOT TAG");
+            f.Start(default,default);Wreck(f,0);Land(f);FaceOff(f,0,false);
+            for(int i=0;i<45&&!f.done;i++)f.Tick(dt,default,new Stick(Vector2.right));
+            Check("Bot can tag the runner with a ram",f.winner==1&&f.reason=="RAM TAG");
+            // Roll through a live saw swing and hit its battery on landing.
+            f.Start(default,default);Wreck(f,0);Land(f);FaceOff(f,0,false);
+            f.rigs[0].p=Vector2.right*3.8f;
+            for(int i=0;i<72&&!f.done;i++)f.Tick(dt,new Stick(i==0?Vector2.left:Vector2.zero,i>=29,i==0),i==0?hit:default);
+            Check("Dodge through a weapon into a battery break",f.winner==0&&f.reason=="BATTERY BREAK");
+            for(int side=0;side<2;side++){
+                f.Start(default,default);Wreck(f,0);Land(f);
+                f.clock=8;f.rigs[side].p=new Vector2(0,10.5f);
+                f.Tick(dt,default,default);
+                Check((side==0?"Pilot":"Hunter")+" can still fall into the pit",f.winner==1-side&&f.reason=="RING OUT");
+            }
+            f.Start(default,default);Wreck(f,1);Land(f);
+            f.rigs[0].p=new Vector2(-7,0);f.rigs[1].p=new Vector2(7,0);
+            int left=Mathf.CeilToInt(f.standTime/dt);
+            for(int i=0;i<left-2&&!f.done;i++)f.Tick(dt,default,default);
+            Check("No early win while the scramble clock runs",f.lastStand&&f.standTime>0);
+            for(int i=0;i<4;i++)f.Tick(dt,default,default);
+            Check("Surviving bot wins at the buzzer",f.winner==0&&f.reason=="HELD OUT");
+            for(int level=0;level<3;level++){
+                f.Start(default,default);Wreck(f,0);
+                for(int i=0;i<900&&!f.done;i++)f.Tick(dt,default,f.Robot(level));
+                Check("CPU hunter tags an idle pilot "+level,f.winner==1&&f.reason!="HELD OUT");
+                f.Start(default,default);Wreck(f,1);
+                for(int i=0;i<900&&!f.done;i++)f.Tick(dt,default,f.Robot(level));
+                Check("CPU pilot targets an idle battery "+level,f.winner==1&&f.reason=="BATTERY BREAK");
             }
         }
         IEnumerator Run(){
@@ -244,10 +320,13 @@ namespace Regatta
             Application.logMessageReceived+=OnLog;
             yield return null;
             Check("Silent boot",g.muted&&AudioListener.pause&&g.page==RivetDirector.Scene.Garage);
-            Loadouts();Mechanics();Sweep();
+            Loadouts();Mechanics();LastStands();Sweep();
             yield return g.CheckShop(Check,Frame);
             yield return Frame("Garage");
             var initial=g.parts[0];
+            g.Edit(0,-1);
+            Check("Cycle from Pip to Pi",g.parts[0].mouse==8&&g.NameOf(0)=="PI");
+            yield return Frame("Pi");
             var showcase=new[]{
                 new Build(1,3,4,4,3),new Build(6,4,5,3,4),
                 new Build(4,2,6,5,2),new Build(7,1,7,0,1)
@@ -272,14 +351,22 @@ namespace Regatta
                 }
                 Close(g.sim);
                 for(int i=0;i<26;i++)g.Present(.016f);
-                g.sim.rigs[1].hp=1;
-                for(int i=0;i<48&&!g.sim.done;i++)g.sim.Tick(dt,new Stick(Vector2.zero,true),default);
+                Wreck(g.sim,1);
                 g.Finish();
-                Check("Win awarded once",g.wins[0]==round&&g.page==RivetDirector.Scene.Verdict);
+                Check("No premature verdict",g.wins[0]==round-1&&g.page==RivetDirector.Scene.Fight&&g.sim.lastStand);
                 if(round==1){
                     for(int i=0;i<7;i++){g.Step(.016f);g.Present(.016f);}
                     yield return Frame("Impact");
                 }
+                Land(g.sim);
+                g.sim.rigs[1].p=new Vector2(7,0);
+                g.sim.rigs[1].v=Vector2.zero;
+                float time=g.sim.standTime;
+                g.Pause();g.Step(.25f);g.Pause();
+                Check("Pause freezes last stand",g.sim.standTime==time&&g.sim.lastStand);
+                for(int i=0;i<450&&!g.sim.done;i++)g.Step(1f/60);
+                g.Finish();
+                Check("Win awarded once",g.wins[0]==round&&g.page==RivetDirector.Scene.Verdict);
                 g.age=1.5f;
                 if(round<3){
                     g.Between();if(round==1)yield return Frame("PitStop");
@@ -291,6 +378,29 @@ namespace Regatta
             yield return Frame("Champion");
             g.Replay();Check("Rematch",g.round==1&&!g.IsChampion&&g.wins[0]==0);
             g.NewSeries();Check("Return to garage",g.page==RivetDirector.Scene.Garage);
+            g.parts[0]=new Build(8,0,0,0);
+            g.parts[1]=new Build(5,0,0,0);
+            g.Round();g.Step(2.1f);Wreck(g.sim,0);
+            for(int i=0;i<72;i++){g.Step(.016f);g.Present(.016f);}
+            var rat=g.sim.rigs[0];var bot=g.sim.rigs[1];
+            rat.p=new Vector2(-2.55f,-1.3f);rat.v=Vector2.zero;
+            bot.p=new Vector2(2.5f,.5f);bot.yaw=65;bot.v=Vector2.zero;
+            g.sim.wreck=new Vector2(-4.5f,2.5f);
+            for(int i=0;i<38;i++){g.Step(.016f);g.Present(.016f);}
+            for(int i=0;i<11;i++)g.sim.Tick(dt,new Stick(new Vector2(.8f,-.6f)),default);
+            Check("Pi on foot with rival battery exposed",g.sim.lastStand&&g.sim.runner==0);
+            yield return Frame("LastStand");
+            FaceOff(g.sim,0,true);
+            for(int i=0;i<36&&!g.sim.done;i++)g.sim.Tick(dt,new Stick(Vector2.zero,true),default);
+            g.Finish();g.Finish();
+            Check("Battery break awards Pi exactly one point",g.wins[0]==1&&g.wins[1]==0&&g.page==RivetDirector.Scene.Verdict);
+            g.NewSeries();g.local=false;g.StartPractice();
+            Check("Practice enters the chase with Pi",g.practice&&g.sim.runner==0&&g.sim.lastStand&&g.NameOf(0)=="PI");
+            for(int j=0;j<460&&g.page==RivetDirector.Scene.Fight;j++)g.Step(1f/60);
+            Check("Practice hunter tags without scoring",g.page==RivetDirector.Scene.Verdict&&g.Winner==1&&g.wins[1]==0);
+            g.Between();Check("Practice retry",g.sim.lastStand&&g.sim.standTime==StandDuration);
+            g.NewSeries();Check("Garage leaves practice",!g.practice&&g.page==RivetDirector.Scene.Garage);
+            yield return Frame("PiPractice");
             Application.logMessageReceived-=OnLog;
             Record(checks+" checks, "+failures+" failures, "+exceptions+" exceptions");
             Application.Quit(failures+exceptions==0?0:1);

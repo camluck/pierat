@@ -136,12 +136,12 @@ namespace Regatta
                           j%3==0?Steel:j%3==1?paint:Iron,tire?.43f:R(.105f,.26f)*energy,
                           ko?R(1.2f,2.15f):R(.5f,.95f),31);
                 }
-                int smoke = ko ? 13 : kind==2?7:3;
+                int smoke = ko ? 8 : kind==2?7:3;
                 for(int j=0;j<smoke;j++){
                     var d=Rad(j*Tau/smoke+R(-.2f,.2f));
                     Spawn(Form.Air,world+d*.42f,d*R(1.7f,ko?5.2f:3.1f)+Vector3.up*R(1,ko?4:2),
-                          kind==2?Steel:j%2==0?Soot:Coal,(ko?2.24f:1.1f)*R(.74f,1.15f)*energy,
-                          ko?R(.74f,1.27f):R(.37f,.65f),0,-R(0,.11f));
+                          kind==2?Steel:j%2==0?Soot:Coal,(ko?1.45f:1.1f)*R(.74f,1.15f)*energy,
+                          ko?R(.34f,.54f):R(.37f,.65f),0,-R(0,.11f));
                 }
                 if(ko)
                     for(int j=0;j<8;j++){

@@ -29,6 +29,8 @@ namespace Regatta
         readonly Transform sprung,head,scarf;
         readonly Transform[] wheels=new Transform[4],skirts=new Transform[2];
         Transform arm,piston,flare;
+        Transform seated,runner,hips,bootsL,bootsR,handL,handR,tail,locator,cell,arrow,sweep;
+        float gait;
         float clock,rotation,spin,lean,recoil,boost,stagger,prevStrike,prevSpeed,load,wreck,flash;
         static readonly int Tint=Shader.PropertyToID("_Tint");
 
@@ -144,12 +146,13 @@ namespace Regatta
             var m=part.Finish(label);meshes.Add(m);
             return Fit(m,label,parent,p);
         }
-        Transform Fit(Mesh m,string label,Transform parent,Vector3 p){
+        Transform Fit(Mesh m,string label,Transform parent,Vector3 p,bool scorch=true){
             var t=Mount(parent,label,p);
             t.gameObject.AddComponent<MeshFilter>().sharedMesh=m;
             var r=t.gameObject.AddComponent<MeshRenderer>();r.sharedMaterial=solid;
             r.lightProbeUsage=LightProbeUsage.Off;r.reflectionProbeUsage=ReflectionProbeUsage.Off;
-            shell.Add(r);return t;
+            if(scorch)shell.Add(r);
+            return t;
         }
         public RivetBotArt(Transform root,Material solid,int pilot,int chassis,int weapon,int utility,Color paint,int number,int core=0){
             this.core=core;
@@ -160,6 +163,7 @@ namespace Regatta
             // headgear retain their mount offsets and shared catalogue meshes.
             var rig=Shipwright.Outfit(sprung,solid,pilot&7,0,0);
             head=rig.transform.Find("Head");head.SetParent(sprung,false);
+            if(pilot==8)RivetPi.Dress(head,solid);
             scarf=head.Find("Scarf");
             rig.SetActive(false);Object.Destroy(rig);
             BuildFrame();
@@ -180,22 +184,23 @@ namespace Regatta
             b.Panel(P(0,.97f,-.16f),P(.96f,.093f,1.15f),tyre,.21f);
             // Driver seat, contrast overalls, safety harness and hand grips.
             b.Panel(P(0,1.12f,-.62f),P(.87f,.62f,.25f),ink,.12f,.2f);
-            b.Ball(P(0,1.19f,-.17f),P(.35f,.42f,.33f),C(0x232d54),16);
+            var seat=new Press();
+            seat.Ball(P(0,1.19f,-.17f),P(.35f,.42f,.33f),C(0x232d54),16);
             for(int s=-1;s<=1;s+=2){
                 var shoulder=P(.256f*s,1.36f,-.14f);
                 var elbow=P(.409f*s,1.19f,.06f);
                 var fist=P(.282f*s,1.285f,.31f);
-                b.Tube(shoulder,elbow,.119f,coat);
-                b.Ball(shoulder,Vector3.one*.126f,coat);
-                b.Ball(elbow,Vector3.one*.106f,ink);
-                b.Tube(elbow,fist,.084f,tyre);
-                b.Tube(Vector3.Lerp(elbow,fist,.54f),Vector3.Lerp(elbow,fist,.73f),.096f,honey);
-                b.Tube(P(s*.165f,1.45f,0),P(s*.09f,1.04f,.165f),.047f,honey,6);
+                seat.Tube(shoulder,elbow,.119f,coat);
+                seat.Ball(shoulder,Vector3.one*.126f,coat);
+                seat.Ball(elbow,Vector3.one*.106f,ink);
+                seat.Tube(elbow,fist,.084f,tyre);
+                seat.Tube(Vector3.Lerp(elbow,fist,.54f),Vector3.Lerp(elbow,fist,.73f),.096f,honey);
+                seat.Tube(P(s*.165f,1.45f,0),P(s*.09f,1.04f,.165f),.047f,honey,6);
                 b.Tube(P(.32f*s,.94f,.38f),fist+Y*.114f,.038f,ink);
                 b.Ball(fist+Y*.108f,Vector3.one*.062f,red,8);
-                b.Ball(fist,P(.12f,.099f,.105f),milk);
-                b.Ball(fist-X*(s*.079f)+Y*.053f,Vector3.one*.052f,milk,8);
-                for(int j=-1;j<=1;j++)b.Ball(fist+P(0,j*.043f,.071f),P(.084f,.03f,.047f),milk,8);
+                seat.Ball(fist,P(.12f,.099f,.105f),milk);
+                seat.Ball(fist-X*(s*.079f)+Y*.053f,Vector3.one*.052f,milk,8);
+                for(int j=-1;j<=1;j++)seat.Ball(fist+P(0,j*.043f,.071f),P(.084f,.03f,.047f),milk,8);
                 var basePoint=P(.615f*s,.76f,-.7f);
                 var post=P(.54f*s,1.46f,-.73f);
                 b.Tube(basePoint,post,.063f,rail);b.Tube(post,P(.57f*s,.8f,-1.16f),.051f,edge);
@@ -218,6 +223,7 @@ namespace Regatta
             b.Digits(no,P(0,h,-1.386f),-X,Y,.139f);
             b.Panel(P(0,h+.069f,1.234f),P(1.614f,.263f,.236f),rail,.066f);
             for(int j=-3;j<=3;j++)b.Panel(P(j*.191f,h+.069f,1.354f),P(.106f,.18f,.048f),ink,.013f,0,0,Quaternion.Euler(0,0,-17));
+            seated=Part(seat,"Seated pilot",sprung,O);
             Part(b,"Rat rod",sprung,O);
         }
         // Open-wheel racer and twin plow share the existing cockpit and hardpoints.
@@ -735,6 +741,168 @@ namespace Regatta
                 flash=light;
                 tint.SetColor(Tint,Color.Lerp(Color.white,new Color(.31f,.29f,.39f),wreck)+new Color(2.3f,.91f,.63f,0)*hit);
                 foreach(var r in shell)if(r)r.SetPropertyBlock(tint);
+            }
+        }
+        // Build the on-foot rig only on ejection. The chassis flash darkens the
+        // abandoned seat, never the pilot, their equipment or the live fuse.
+        Transform CleanPart(Press part,string name,Transform parent,Vector3 at,bool decal=false){
+            var mesh=part.Finish(name);meshes.Add(mesh);
+            var t=Fit(mesh,name,parent,at,false);
+            if(decal)t.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+            return t;
+        }
+        static Color Lit(Color c){c.a=128f/255;return c;}
+        void ExposeCell(){
+            var b=new Press();
+            var glow=Lit(new Color(1.42f,.82f,.13f));
+            float h=style==3?1.85f:1.40f;
+            b.Panel(O,P(1.49f,.84f,.85f),ink,.132f);
+            b.Panel(O,P(1.32f,.91f,.88f),glow,.105f);
+            // Dark lightning stamp on the lid. Project it onto the back too
+            // so the battery can be picked out when chasing towards camera.
+            for(int i=0;i<2;i++){
+                Vector3 top=i==0?Y:-Z,up=i==0?Z:Y;
+                Vector3 Point(float x,float y)=>top*.469f+X*x+up*y;
+                b.Face(Point(-.34f,-.067f),Point(.14f,.356f),Point(.02f,.071f),top,ink,Point(.31f,.071f));
+                b.Face(Point(.31f,.071f),Point(-.14f,-.352f),Point(-.02f,-.067f),top,ink,Point(-.34f,-.067f));
+            }
+            for(int s=-1;s<=1;s+=2){
+                b.Tube(P(.52f*s,-.27f,0),P(.47f*s,.78f-h,.37f),.098f,rail);
+                b.Disc(P(.48f*s,.44f,0),Y,.124f,.09f,ink,8);
+                b.Disc(P(.48f*s,.53f,0),Y,.088f,.036f,s==1?red:edge,8);
+                b.Panel(P(.68f*s,0,0),P(.11f,.93f,.92f),rail,.055f);
+            }
+            cell=CleanPart(b,"Hot battery",sprung,P(0,h,-1.5f));
+            var v=new Press();
+            for(int s=-1;s<=1;s+=2){
+                var q=Quaternion.Euler(0,0,s*32);
+                v.Panel(P(s*.267f,.16f,0),P(.81f,.37f,.078f),ink,.025f,0,0,q);
+                v.Panel(P(s*.267f,.16f,0),P(.677f,.202f,.103f),glow,.025f,0,0,q);
+            }
+            arrow=CleanPart(v,"Battery locator",cell,O,true);
+        }
+        void BuildRunner(){
+            runner=Mount(sprung.parent,"Ejected mouse",O);
+            var suit=new Press();
+            suit.Ball(P(0,.25f,0),P(.39f,.433f,.332f),coat);
+            suit.Ball(P(0,.04f,0),P(.363f,.216f,.307f),ink);
+            suit.Panel(P(0,.18f,.236f),P(.47f,.36f,.17f),tyre,.054f);
+            suit.Panel(P(0,.057f,.333f),P(.229f,.135f,.057f),honey);
+            for(int s=-1;s<=1;s+=2)
+                suit.Tube(P(.248f*s,.521f,.117f),P(.145f*s,.129f,.314f),.048f,honey);
+            hips=CleanPart(suit,"Pit overalls",runner,Y*.56f);
+            var boot=new Press();
+            boot.Tube(O,-Y*.352f,.143f,rail);
+            boot.Panel(P(0,-.404f,.082f),P(.335f,.272f,.543f),ink,.096f);
+            boot.Panel(P(0,-.495f,.08f),P(.35f,.103f,.555f),coat,.046f);
+            boot.Panel(P(0,-.379f,.249f),P(.326f,.173f,.208f),edge,.067f);
+            bootsL=CleanPart(boot,"Left boot",hips,-X*.196f);
+            bootsR=Fit(bootsL.GetComponent<MeshFilter>().sharedMesh,"Right boot",hips,X*.196f,false);
+            var t=new Press();
+            var pink=C(0xf18590);
+            Vector3 tip=O;
+            for(int j=1;j<=9;j++){
+                float u=j/9f;
+                var curl=P(.38f*Sin(u*4),u*(1.7f*u-1),-u*1.21f);
+                t.Tube(tip,curl,.078f-.052f*u,pink,6);
+                tip=curl;
+            }
+            tail=CleanPart(t,"Tail",hips,P(0,.038f,-.24f));
+            for(int s=-1;s<=1;s+=2){
+                var a=new Press();
+                Vector3 elbow=P(.161f*s,-.203f,.151f),fist=P(.175f*s,-.11f,.4f);
+                a.Tube(O,elbow,.146f,coat);
+                a.Tube(elbow,fist,.108f,ink);
+                a.Tube(Vector3.Lerp(elbow,fist,.49f),fist,.122f,honey);
+                a.Ball(fist,P(.158f,.164f,.17f),milk,10);
+                a.Ball(fist+P(-s*.1f,.075f,.057f),Vector3.one*.079f,milk,8);
+                if(s==1){
+                    // Open-ended steel wrench. The outer faces make the jaws
+                    // readable even at the widest overhead combat angle.
+                    a.Panel(fist+Z*.47f,P(.21f,.143f,1.46f),alloy,.04f);
+                    a.Panel(fist+Z*.64f,P(.115f,.15f,.728f),rail,.035f);
+                    a.Panel(fist-Z*.15f,P(.24f,.183f,.41f),ink);
+                    a.Panel(fist-Z*.306f,P(.257f,.191f,.074f),honey);
+                    a.Panel(fist+Z*1.132f,P(.784f,.228f,.391f),edge,.102f);
+                    a.Rivet(fist+Y*.109f+Z*1.115f,Y,.105f);
+                    for(int j=-1;j<=1;j+=2){
+                        a.Panel(fist+P(j*.328f,0,1.345f),P(.214f,.235f,.51f),edge,.068f,0,-.127f);
+                        a.Panel(fist+P(j*.328f,0,1.489f),P(.201f,.244f,.071f),honey,.027f);
+                    }
+                }
+                var joint=CleanPart(a,s<0?"Glove":"Spanner",hips,P(.297f*s,.452f,0));
+                if(s<0)handL=joint;else handR=joint;
+            }
+            var ring=new Press();
+            ring.Ring(O,Y,1.05f,0,.826f,0,ink,36);
+            ring.Ring(O,Y,1,.008f,.88f,.008f,Lit(coat),36);
+            ring.Face(P(-.24f,.012f,.947f),P(.24f,.012f,.947f),P(0,.012f,1.265f),Y,Lit(milk));
+            locator=CleanPart(ring,"Footing",runner,O,true);
+            var arc=new Press();
+            for(int i=0;i<12;i++){
+                float a=i/12f,b=(i+1)/12f;
+                Vector3 Tip(float u,float r)=>Quaternion.Euler(0,u*86,0)*Z*r;
+                arc.Face(Tip(a,1.76f),Tip(b,1.76f),Tip(b,1.76f-.255f*b),Y,Lit(i<9?coat:milk),Tip(a,1.76f-.255f*a));
+            }
+            sweep=CleanPart(arc,"Spanner sweep",hips,O,true);
+        }
+        public void LastStand(bool ejected,bool hunter,Vector3 footWorld,float yaw,float speed,float strike,float roll,float airborne,float dt){
+            if(hunter&&!cell)ExposeCell();
+            if(cell&&cell.gameObject.activeSelf!=hunter)cell.gameObject.SetActive(hunter);
+            if(hunter){
+                arrow.localPosition=Y*(1.10f+.122f*Sin(clock*9));
+                // Always face the broadcast camera, even as the bot spins.
+                arrow.rotation=Quaternion.Euler(51,0,0);
+                arrow.localScale=Vector3.one*(1+.094f*Sin(clock*9));
+            }
+            if(!ejected){
+                if(runner&&runner.gameObject.activeSelf){
+                    // Pose writes the seated local transform before this call.
+                    head.SetParent(sprung,false);
+                    seated.gameObject.SetActive(true);
+                    runner.gameObject.SetActive(false);
+                }
+                return;
+            }
+            if(!runner)BuildRunner();
+            if(head.parent!=hips){
+                seated.gameObject.SetActive(false);
+                runner.gameObject.SetActive(true);
+                head.SetParent(hips,false);
+            }
+            float run=Clamp01(speed/8),flight=Clamp01(airborne/.8f);
+            gait=Repeat(gait+Clamp(dt,0,.1f)*Min(24,speed*3.9f),tau);
+            float step=Sin(gait)*run,hop=Abs(step),tuck=Sin(PI*roll);
+            float swing=SmoothStep(0,1,InverseLerp(.18f,.72f,strike));
+            float recovery=SmoothStep(0,1,InverseLerp(.72f,1,strike));
+            float windup=SmoothStep(0,1,InverseLerp(0,.18f,strike));
+            float yawArm=42*windup-106*swing+64*recovery;
+            runner.SetPositionAndRotation(footWorld,Quaternion.Euler(0,yaw,0));
+            locator.localPosition=Y*(.067f-airborne);
+            // Roll around the body's centre, not the contact point.
+            float spin=SmoothStep(0,360,roll);
+            var q=Quaternion.Euler(spin,0,0);
+            hips.localPosition=Y*(1.05f+.094f*hop+.02f*Sin(clock*7)-.12f*tuck)-q*Y*.48f;
+            hips.localRotation=q*Quaternion.Euler(10*run-17*flight,yawArm*.24f,-step*5+14*flight);
+            head.localPosition=P(0,1.064f+.038f*hop-.168f*tuck,.035f+.04f*run);
+            head.localRotation=Quaternion.Euler(-15-8*run-14*flight+29*tuck,-yawArm*.18f,step*6);
+            head.localScale=Vector3.one*1.055f;
+            if(scarf)scarf.localRotation=Quaternion.Euler(12+32*run+7*Sin(clock*16),11*Sin(gait),4*Sin(clock*9));
+            bootsL.localRotation=Quaternion.Euler(49*step-53*tuck+24*flight,-9,-18*flight);
+            bootsR.localRotation=Quaternion.Euler(-49*step-49*tuck-53*flight,9,18*flight);
+            tail.localRotation=Quaternion.Euler(14*run+44*tuck,24*Sin(gait)+16*Sin(clock*6),0);
+            handL.localRotation=Quaternion.Euler(32-39*step+44*tuck,-20-42*flight-yawArm*.42f,-18);
+            // At the midpoint of the swing, the jaws cross the centreline
+            // at battery height, even if the runner is pitched into a sprint.
+            float contact=Sin(PI*strike);
+            handR.localRotation=Quaternion.Euler(Lerp(-25+7*step,-15-10*run,contact)-25*flight+25*tuck,
+                Lerp(15+yawArm,86,tuck),4);
+            bool slash=strike>.27f&&strike<.78f;
+            if(sweep.gameObject.activeSelf!=slash)sweep.gameObject.SetActive(slash);
+            if(slash){
+                sweep.localRotation=Quaternion.Euler(0,yawArm+10,0);
+                sweep.localPosition=Y*.352f;
+                sweep.localScale=Vector3.one*(1+.15f*Sin(PI*strike));
             }
         }
         public void Dispose(){

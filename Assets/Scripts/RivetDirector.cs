@@ -10,7 +10,7 @@ namespace Regatta
     // Built-in rendering reuses the painted pilot materials from the harbor.
     public sealed partial class RivetDirector : MonoBehaviour
     {
-        internal enum Scene {Garage, Count, Fight, Refit, Verdict, Paused, Guide, Parts, Collection}
+        internal enum Scene {Garage, Count, Fight, Refit, Verdict, Paused, Guide, Parts, Collection, Drill}
         internal Scene page;
         Scene beforePause, beforeGuide;
         internal readonly RivetFight sim = new RivetFight();
@@ -18,7 +18,7 @@ namespace Regatta
         internal readonly int[] wins={0,0};
         internal readonly Color[] teams={RGB(0xff641d),RGB(0x24f5c6)};
         internal int round=1,editing,level=1;
-        internal bool local,muted,test;
+        internal bool local,muted,test,practice;
         int track;
         internal float age,wait,freeze,shake;
         float elapsed,bank,angle;
@@ -33,7 +33,7 @@ namespace Regatta
         RivetFX fx;
         readonly Transform[] bodies=new Transform[2];
         readonly RivetBotArt[] art=new RivetBotArt[2];
-        bool Inspect=>Browsing||page==Scene.Collection||page==Scene.Garage||page==Scene.Guide&&beforeGuide==Scene.Garage;
+        bool Inspect=>page==Scene.Drill||Browsing||page==Scene.Collection||page==Scene.Garage||page==Scene.Guide&&beforeGuide==Scene.Garage;
         internal bool IsChampion=>wins[0]>=3||wins[1]>=3;
         internal int Winner=>sim.winner;
         internal int player=>local?editing:0;
@@ -83,6 +83,9 @@ namespace Regatta
             sim.impact=Impact;
             CreateHUD();
             NewSeries();
+            if(Array.IndexOf((Application.absoluteURL??"").Split('?','&','#'),"practice=1")>=0){
+                parts[0].mouse=8;Rebuild(0);PageTo(Scene.Drill);
+            }
             Present(0);
             if(!muted)PlayMusic();
         }
@@ -112,7 +115,7 @@ namespace Regatta
             Cursor.visible=next!=Scene.Fight&&next!=Scene.Count;
         }
         internal void NewSeries(){
-            round=1;wins[0]=wins[1]=0;editing=0;
+            practice=false;round=1;wins[0]=wins[1]=0;editing=0;
             angle=0;shake=freeze=bank=0;wait=0;
             fromPit=false;preview=shownPreview=-1;
             ClearCalls();fx.Reset();
@@ -130,6 +133,14 @@ namespace Regatta
             }
             shake=bank=freeze=0;wait=2.05f;
             PageTo(Scene.Count);fx.Cue(2);
+        }
+        internal void StartPractice(){
+            local=false;editing=0;practice=true;
+            wins[0]=wins[1]=0;round=1;
+            Round();
+            sim.Drill();
+            focus=Vector3.up;lens=15;
+            PageTo(Scene.Fight);
         }
         internal void Replay(){
             wins[0]=wins[1]=0;round=1;editing=0;Round();
@@ -156,11 +167,13 @@ namespace Regatta
         }
         internal void Finish(){
             if(page!=Scene.Fight||!sim.done)return;
-            if(Winner<2)wins[Winner]++;
-            Earn();
+            if(!practice){
+                if(Winner<2)wins[Winner]++;
+                Earn();
+            }
             for(int i=0;i<2;i++){
                 var a=sim.rigs[i];
-                if(a.hp<=0)fx.Hit(a.point+Vector3.up*.6f,World(-a.nose),teams[i],1,3);
+                if(a.hp<=0&&!a.onFoot)fx.Hit(a.point+Vector3.up*.6f,World(-a.nose),teams[i],1,3);
             }
             shake=Max(shake,.69f);freeze=0;editing=0;
             fx.Cue(Winner==1&&!local?5:4);
@@ -168,6 +181,7 @@ namespace Regatta
         }
 
         internal void Between(){
+            if(practice){StartPractice();return;}
             if(IsChampion){Replay();return;}
             editing=0;PageTo(Scene.Refit);
         }
@@ -189,6 +203,7 @@ namespace Regatta
         void Impact(int victim,Vector3 p,Vector3 n,float force,int kind,int damage){
             fx.Hit(p,n,teams[victim],force,kind);
             if(kind==6)return;
+            if(kind==3){shake=.77f;freeze=.055f;return;}
             shake=Max(shake,force*(kind==4?.3f:.72f));
             if(damage>0){freeze=Max(freeze,Min(.067f,force*.065f));Call(p,damage,kind,victim);}
         }
@@ -225,7 +240,7 @@ namespace Regatta
                 const float tick=1f/120;
                 while(bank>=tick&&!sim.done){
                     Stick p=test?default:Read(0,false);
-                    Stick q=!local?sim.Robot(level):test?default:Read(1,false);
+                    Stick q=!local?sim.Robot(practice?0:level):test?default:Read(1,false);
                     sim.Tick(tick,p,q);
                     bank-=tick;
                 }
@@ -251,7 +266,7 @@ namespace Regatta
             if(Tap(KeyCode.Escape)||Tap(KeyCode.P)){
                 if(page==Scene.Guide)PageTo(beforeGuide);
                 else if(Browsing)BackToBuild();
-                else if(page==Scene.Collection)PageTo(Scene.Garage);
+                else if(page==Scene.Collection||page==Scene.Drill)PageTo(Scene.Garage);
                 else if(page==Scene.Garage&&editing==1)editing=0;
                 else Pause();
             }else if(page!=Scene.Fight&&page!=Scene.Count)MenuInput();
@@ -285,10 +300,14 @@ namespace Regatta
                     var r=sim.rigs[i];var body=bodies[i];
                     float fall=finished&&r.outside?Min(age*age*15,5):0;
                     body.gameObject.SetActive(fall<4);
-                    var pos=r.point-Vector3.up*fall;
+                    var pos=r.onFoot?World(sim.wreck):r.point-Vector3.up*fall;
                     float flip=r.flip>0?360*SmoothStep(0,1,r.flip)*r.roll:0;
-                    body.SetPositionAndRotation(pos,Quaternion.Euler(0,r.yaw,0)*Quaternion.Euler(0,0,flip)*(r.outside?Quaternion.Euler(0,0,age*280):Quaternion.identity));
-                    art[i].Pose(t*rate,finished?0:Vector2.Dot(r.v,r.nose),finished?0:r.turn,r.attackPose,r.hurt*(finished?Clamp01(1-age*3):1),r.life,r.active>0&&!finished,r.hp<=0);
+                    body.SetPositionAndRotation(pos,Quaternion.Euler(0,r.onFoot?sim.wreckYaw:r.yaw,0)*Quaternion.Euler(0,0,flip)*(r.outside&&!r.onFoot?Quaternion.Euler(0,0,age*280):Quaternion.identity));
+                    bool idle=finished||r.onFoot;
+                    art[i].Pose(t*rate,idle?0:Vector2.Dot(r.v,r.nose),idle?0:r.turn,r.onFoot?0:r.attackPose,r.hurt*(finished?Clamp01(1-age*3):1),r.life,r.active>0&&!finished,r.hp<=0);
+                    art[i].LastStand(r.onFoot,sim.lastStand&&!r.onFoot,r.point-Vector3.up*fall,r.yaw,
+                        finished?0:r.v.magnitude,r.striking?1-r.wind/SwingTime:0,
+                        r.dodge>0?1-r.dodge/DodgeTime:0,r.height,t*rate);
                     ghost[i]=MoveTowards(ghost[i],r.life,t*.48f);
                 }
                 Vector3 center=(a.point+b.point)*.5f;
@@ -298,6 +317,7 @@ namespace Regatta
                 float factor=Min(1,eye.aspect/1.73f);
                 float want=Max(13.7f,Max((dx+8)*.815f/factor,(dz+9)*1.19f));
                 float pitch=49+SmoothStep(0,1,InverseLerp(12,27,want))*13;
+                if(sim.lastStand)want=Max(11.8f,Max((dx+8)*.815f/factor,(dz+9)*1.19f));
                 if(page==Scene.Count)want+=Max(0,wait)*1.7f;
                 if(finished&&Winner<2){
                     float pan=SmoothStep(0,1,InverseLerp(.24f,1.27f,age));
@@ -314,7 +334,7 @@ namespace Regatta
                 eye.transform.position=focus+jolt-eye.transform.forward*lens;
             }
             bowl.Tick(elapsed,Inspect?0:sim.warning,Inspect?0:sim.pulse,round,finished&&Winner<2?Winner:-1,wins[0],wins[1],Inspect?0:sim.clock);
-            fx.Tick(t*rate,page==Scene.Fight?sim.rigs[0].v.magnitude/17:0,shake,muted||pause);
+            fx.Tick(t*rate,page==Scene.Fight?sim.rigs[sim.runner==0?1:0].v.magnitude/17:0,shake,muted||pause);
             music.volume=MoveTowards(music.volume,pause?.055f:page==Scene.Fight?.27f:.16f,dt*.56f);
             DrawPage();
         }
