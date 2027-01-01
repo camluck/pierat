@@ -1,6 +1,6 @@
 # Pie-Rat Bomb Brigade
 
-**[Play the original 07](https://camluck.github.io/pierat-play/?v=07)** · **[Try Hot Pie](https://camluck.github.io/pierat-play/hot-pie/)** · **[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · **[Play Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2)**
+**[Play the original 07](https://camluck.github.io/pierat-play/?v=07)** · **[Try Hot Pie](https://camluck.github.io/pierat-play/hot-pie/)** · **[Play Broadside](https://camluck.github.io/pierat-play/broadside/)** · **[Play Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=laststand)**
 
 ## Variant gallery
 
@@ -13,7 +13,7 @@ Six playable Unity experiments. For a quick comparison, run the opening lane in 
 | **[Broadside](https://camluck.github.io/pierat-play/broadside/)** | Score with every hit | [combat/broadside](https://github.com/camluck/pierat/tree/combat/broadside) |
 | **[VECTOR](https://camluck.github.io/vector-play/?v=01)** | Tune the look of your craft and contest deliveries | [sport/vector](https://github.com/camluck/pierat/tree/sport/vector) |
 | **[VELOCITY](https://camluck.github.io/velocity-play/?v=01)** | Fight for one ball in a two-team water sport | [sport/velocity](https://github.com/camluck/pierat/tree/sport/velocity) |
-| **[Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2)** | Build a battle bot and win three rounds in the Foundry | [arena/rivet](https://github.com/camluck/pierat/tree/arena/rivet) |
+| **[Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=laststand)** | Build a battle bot and win three rounds in the Foundry | [arena/rivet](https://github.com/camluck/pierat/tree/arena/rivet) |
 
 Each image opens at full size. These are Unity captures. The original frames come from the archived handling tests. The two combat branches use staged encounters in the native player.
 
@@ -74,16 +74,16 @@ Each image opens at full size. These are Unity captures. The original frames com
 
 ## Rivet Rats
 
-[Play Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2) · [Start muted](https://camluck.github.io/pierat-play/rivet-rats/?v=garage2&mute=1) · [Unity source](https://github.com/camluck/pierat/tree/arena/rivet)
+[Play Rivet Rats](https://camluck.github.io/pierat-play/rivet-rats/?v=laststand) · [Practice Last Stand with Pi](https://camluck.github.io/pierat-play/rivet-rats/?v=laststand&practice=1&mute=1) · [Start muted](https://camluck.github.io/pierat-play/rivet-rats/?v=laststand&mute=1) · [Unity source](https://github.com/camluck/pierat/tree/arena/rivet)
 
-**The mice traded their boats for battle bots.** Pick a chassis, weapon, utility and core, then take on the CPU or a friend on the same keyboard. Win three rounds to take the series. Unlock parts as you fight and swap one at each pit stop. Try a Flipper near an open pit.
+**The mice traded their boats for battle bots.** Pick a chassis, weapon, utility and core, then take on the CPU or a friend on the same keyboard. Win three rounds to take the series. Unlock parts as you fight and swap one at each pit stop.
 
-Drive with **WASD**, hold **left click** to attack and **right-click** to use your utility.
+Drive with **WASD**, hold **left click** to attack and **right-click** to use your utility. On foot, those same buttons swing the wrench and dodge.
 
-| Build your bot | Face off in the Foundry | Land the finishing hit |
+| Meet Pi | Wreck the bot | Steal the round |
 | --- | --- | --- |
-| ![Pip in the garage with a Buzzsaw and Turbo fitted to an orange Buggy](Gallery/RivetRats-Garage.png) | ![Pip and Miso on opposite sides of the Foundry with 45 seconds on the clock](Gallery/RivetRats-Arena.png) | ![Pip’s Buzzsaw connects with Miso’s bot in a burst of sparks at center ring](Gallery/RivetRats-Impact.png) |
-| Pair the Buggy’s quick turns with a Buzzsaw. Save Turbo for the moment your rival turns away. | The pit gates open six seconds in. Keep an eye on Miso’s Flipper when you’re near the edge. | Pip wins this round head-on. Circle behind your rival for 32% more damage on the next hit. |
+| ![Pi, a green mouse with round glasses, a pencil and a gold π badge, in the garage](Gallery/RivetRats-Pi.png) | ![Pip’s Buzzsaw hits Miso’s bot at center ring](Gallery/RivetRats-Impact.png) | ![Pi on foot with a wrench, facing the exposed gold battery on Miso’s bot](Gallery/RivetRats-LastStand.png) |
+| Pick the mathematician one click left of Pip. All nine pilots can drive any of the 1,200 builds. | A ring-out wins outright. Wreck a bot inside the arena and its pilot ejects. Tag the pilot or hold out for six seconds. | Roll through a swing, turn and crack the gold battery with the wrench. Even a fully armored bot goes down in one hit. |
 
 ## Project layout
 
