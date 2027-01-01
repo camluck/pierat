@@ -80,6 +80,11 @@ Each image opens at full size. These are Unity captures. The original frames com
 
 Drive with **WASD**, hold **left click** to attack and **right-click** to use your utility.
 
+| Build your bot | Face off in the Foundry | Land the finishing hit |
+| --- | --- | --- |
+| ![Pip in the garage with a Buzzsaw and Turbo fitted to an orange Buggy](Gallery/RivetRats-Garage.png) | ![Pip and Miso on opposite sides of the Foundry with 45 seconds on the clock](Gallery/RivetRats-Arena.png) | ![Pip’s Buzzsaw connects with Miso’s bot in a burst of sparks at center ring](Gallery/RivetRats-Impact.png) |
+| Pair the Buggy’s quick turns with a Buzzsaw. Save Turbo for the moment your rival turns away. | The pit gates open six seconds in. Keep an eye on Miso’s Flipper when you’re near the edge. | Pip wins this round head-on. Circle behind your rival for 32% more damage on the next hit. |
+
 ## Project layout
 
 The game on `main` is Playtest 07. Its [locked source](https://github.com/camluck/pierat/tree/archive/pie-rat-07) is preserved. Hot Pie and Broadside each branch directly from 07. Their [browser builds](https://github.com/camluck/pierat-play) live in separate directories. [VECTOR](https://github.com/camluck/vector-play) and [VELOCITY](https://github.com/camluck/velocity-play) keep independent deployments. The notes below refer to 07.
